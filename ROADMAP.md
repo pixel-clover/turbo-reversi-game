@@ -51,7 +51,7 @@ This document outlines the features implemented in Turbo Reversi and the future 
 
 - [x] Custom YM2612 FM synthesizer driver with 4-operator patches for electric piano, pad, acoustic bass, vibraphone, percussion, and SFX voices
 - [x] SN76489 PSG sound channel integration for UI clicks, noise accents, and harmonic layers
-- [x] Eight sequenced BGM tracks (Title, Zen, Bossa, Swing, Blitz, Hurry, Nyx Punk, and Don Ham Boss) with per-rival signature themes and
+- [x] Eight sequenced BGM tracks (Title, Zen, Bossa, Swing, Blitz, Hurry, Nyx Groove, and Don Ham Boss) with per-rival signature themes and
   automatic low-time hurry switching
 - [x] Thirteen gameplay and UI sound effects covering cursor movement, disc placement, cascading flips, corners, skills, alerts, and fanfares
 - [x] Interactive Jukebox screen covering all 8 BGM tracks and all 13 sound effects

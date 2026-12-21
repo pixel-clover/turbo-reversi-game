@@ -355,6 +355,7 @@ static void test_text_width_invariants(void) {
   u8 lvl, mood;
   for (lvl = 1; lvl <= 5; lvl++) {
     ASSERT_TRUE(strlen(ai_hud_name(lvl)) <= 11);
+    ASSERT_TRUE(strlen(ai_title_name(lvl)) <= 16);
     ASSERT_TRUE(strlen(ai_vs_quote(lvl)) <= 24);
     for (mood = 0; mood < 4; mood++) {
       ASSERT_TRUE(strlen(ai_mood_quip(lvl, mood)) <= 10);

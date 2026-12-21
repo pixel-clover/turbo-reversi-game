@@ -501,8 +501,7 @@ static const u8 BGM_BLITZ_VIB[64] = {
     N(5, SEMI_DS), NOTE_REST,     N(4, SEMI_B),  NOTE_REST};
 
 /*
- * 64-step BGM_RIVAL_NYX (~165 BPM): Punk-goth A-minor groove (Am -> F -> G ->
- * Em)
+ * 64-step BGM_RIVAL_NYX (~165 BPM): Driving A-minor groove (Am -> F -> G -> Em)
  */
 static const u8 BGM_NYX_MEL[64] = {
     N(4, SEMI_A), NOTE_REST,    N(5, SEMI_C), N(5, SEMI_E), N(5, SEMI_D),

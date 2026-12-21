@@ -2,13 +2,13 @@
 #include "reversi.h"
 
 static const char *const AI_FULL_NAMES[5] = {
-    "LV1 NYX", "LV2 LILITH", "LV3 MORGANA", "LV4 REINA", "LV5 DON HAM"};
+    "LV1 NYX", "LV2 LILITH", "LV3 MORGANA", "LV4 REINA", "LV5 DON AVI"};
 
 static const char *const AI_SHORT_NAMES[5] = {"NYX", "LILITH", "MORGANA",
-                                              "REINA", "DON HAM"};
+                                              "REINA", "DON AVI"};
 
 static const char *const AI_HUD_NAMES[5] = {
-    "LV1 NYX", "LV2 LILITH", "L3 MORGANA", "LV4 REINA", "LV5 DON HAM"};
+    "LV1 NYX", "LV2 LILITH", "L3 MORGANA", "LV4 REINA", "LV5 DON AVI"};
 
 const char *ai_level_name(u8 level) {
   if (level < 1)
@@ -36,7 +36,7 @@ const char *ai_hud_name(u8 level) {
 
 const char *ai_title_name(u8 level) {
   static const char *const TITLES[5] = {
-      "PUNK GOTH", "PASTEL GOTH", "DARK SCHOLAR", "VELVET QUEEN", "SHADE BOSS"};
+      "ACE", "BOARD TRICKSTER", "THE TACTICIAN", "THE QUEEN", "TOP BOSS"};
   if (level < 1)
     level = 1;
   if (level > 5)
@@ -55,9 +55,8 @@ u16 ai_elo(u8 level) {
 
 const char *ai_vs_quote(u8 level) {
   static const char *const QUOTES[5] = {
-      "READY TO GET REKT?", "CUTE MOVES WON'T SAVE U",
-      "I READ YOUR NEXT 6 MOVES", "CORNERS BELONG TO ME.",
-      "DEAL WITH IT. *SQUEAK*"};
+      "LET'S SEE YOUR BEST.", "WATCH YOUR CORNERS.", "SIX MOVES AHEAD OF YOU.",
+      "THE CORNERS ARE MINE.", "THE HOUSE NEVER LOSES."};
   if (level < 1)
     level = 1;
   if (level > 5)
@@ -67,11 +66,11 @@ const char *ai_vs_quote(u8 level) {
 
 const char *ai_mood_quip(u8 level, u8 mood) {
   static const char *const QUIPS[5][4] = {
-      {"BRING IT!", "HMM...", "NO WAY!!", "TOO SLOW!"},
-      {"SO SPOOKY", "LET'S SEE", "EEK!! NO!", "HEE-HEE!"},
-      {"CURIOUS.", "STUDYING.", "ILLOGICAL", "FORESEEN."},
-      {"YOUR MOVE", "PONDERING", "HOW DARE!", "TOO EASY."},
-      {"*SQUEAK*", "NIBBLING..", "MY SEEDS!!", "TOO COOL."}};
+      {"YOUR TURN.", "THINKING..", "NICE SHOT!", "GOT YOU!"},
+      {"GO AHEAD!", "LET'S SEE.", "OH, CLEVER", "TRAPPED!"},
+      {"CURIOUS.", "STUDYING.", "UNEXPECTED", "FORESEEN."},
+      {"YOUR MOVE.", "PONDERING.", "BOLD MOVE.", "TOO EASY."},
+      {"PLAY ON.", "CHECKING..", "IMPRESSIVE", "GAME OVER."}};
   if (level < 1)
     level = 1;
   if (level > 5)
@@ -315,7 +314,7 @@ static s16 evaluate_board(const u8 *b, u8 player, bool endgame,
       score -= POS_WEIGHTS[i];
   }
 
-  /* Corner-adjacency stability bonus for Shogun */
+  /* Corner-adjacency stability bonus for Level 5 */
   if (shogunBonus) {
     static const u8 corners[4] = {0, 7, 56, 63};
     static const u8 adj[4][2] = {{1, 8}, {6, 15}, {48, 57}, {55, 62}};

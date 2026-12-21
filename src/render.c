@@ -978,7 +978,7 @@ static void draw_jukebox_screen(void) {
   static const char *const BGM_LABELS[8] = {
       "TITLE LOUNGE (136)", "ZEN BALLAD (94)",   "BOSSA JAZZ (115)",
       "SWING JAZZ (150)",   "BLITZ RUSH (214)",  "HURRY TENSION",
-      "NYX PUNK (165)",     "DON HAM BOSS (188)"};
+      "NYX GROOVE (165)",   "DON HAM BOSS (188)"};
   static const char *const SFX_LABELS[13] = {
       "CURSOR TICK", "STONE CLACK",     "FLIP MARIMBA",   "CORNER BRASS",
       "COACH CHIME", "INVALID BUZZ",    "TURN PASS",      "UNDO STEP",
