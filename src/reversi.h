@@ -182,6 +182,9 @@ typedef struct {
   u8 replayIndex;
   bool replayAuto;
   u8 replayTick;
+  bool replayAnalysisValid;
+  u8 replayBestMove;
+  s16 replayEvalSwing;
 
   u32 rngSeed;
 } ReversiState;
@@ -200,10 +203,14 @@ bool reversi_undo(void);
 void reversi_request_coach(void);
 void reversi_start_replay(void);
 void reversi_replay_step(s8 delta);
+bool reversi_analyze_replay_move(void);
 void reversi_step(void);
 bool reversi_is_human_turn(void);
 bool reversi_suspend_match(void);
 bool reversi_resume_match(void);
+bool reversi_resume_match_slot(u8 slot);
+bool reversi_save_replay_bookmark(u8 *outSlot);
+bool reversi_load_replay_bookmark(u8 slot);
 u8 reversi_active_ai_level(void);
 u16 reversi_fps(void);
 

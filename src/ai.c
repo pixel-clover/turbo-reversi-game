@@ -575,3 +575,63 @@ u8 ai_choose_move(const u8 *b, u8 player, u8 level, const u8 *histPos,
   return search_root_depth(work, moves, cnt, player, 3, FALSE, shogun, TRUE,
                            hash, FALSE, 255);
 }
+
+u8 ai_analyze_position(const u8 *b, u8 player, u8 playedPos,
+                       s16 *outPlayedScore, s16 *outBestScore) {
+  u8 moves[BOARD_SIZE];
+  u8 work[BOARD_SIZE];
+  u8 cnt = reversi_count_legal(b, player, moves);
+  u8 i;
+  u8 bestMove = 255;
+  s16 bestScore = -AI_INF;
+  s16 playedScore = 0;
+  bool foundPlayed = FALSE;
+  u32 hash;
+
+  if (cnt == 0) {
+    if (outPlayedScore)
+      *outPlayedScore = 0;
+    if (outBestScore)
+      *outBestScore = 0;
+    return 255;
+  }
+
+  for (i = 0; i < BOARD_SIZE; i++)
+    work[i] = b[i];
+
+  zob_init();
+  aiTtGen++;
+  if (aiTtGen == 0) {
+    u16 t;
+    for (t = 0; t < AI_TT_SIZE; t++)
+      aiTt[t].gen = 0;
+    aiTtGen = 1;
+  }
+  aiAborted = FALSE;
+  hash = zob_hash_board(work, player);
+  sort_moves(moves, cnt, 255);
+
+  for (i = 0; i < cnt; i++) {
+    u8 flips[MAX_FLIPS];
+    u8 flipCnt = 0;
+    u32 nextHash =
+        make_move_hash(work, moves[i], player, flips, &flipCnt, hash);
+    s16 sc = (s16)(-negamax(work, opp_of(player), 1, -AI_INF, AI_INF, FALSE,
+                            FALSE, TRUE, nextHash, FALSE));
+    unmake_move(work, moves[i], player, flips, flipCnt);
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestMove = moves[i];
+    }
+    if (moves[i] == playedPos) {
+      playedScore = sc;
+      foundPlayed = TRUE;
+    }
+  }
+
+  if (outBestScore)
+    *outBestScore = bestScore;
+  if (outPlayedScore)
+    *outPlayedScore = foundPlayed ? playedScore : bestScore;
+  return bestMove;
+}

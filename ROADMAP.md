@@ -11,7 +11,7 @@ This document outlines the features implemented in Turbo Reversi and the future 
 - [x] Single-player mode against CPU rivals with selectable disc color (Black or White)
 - [x] Local 2-player mode with dual-controller support (`JOY_1` and `JOY_2`)
 - [x] 4-stage Tournament ladder unlocking the secret Level 5 boss on completion
-- [x] 12 tactical puzzles across corner-capture, multi-flip swing, and forced-win endgame goals
+- [x] 16 tactical puzzles across corner-capture, multi-flip swing, and forced-win endgame goals
 - [x] Arcade mode with 3 obstacle-and-bonus board presets (blocked tiles and golden 2x score squares)
 - [x] Three once-per-match Arcade skills (Shield, Swap, and Smash)
 - [x] Standard, XOT (8 balanced 4-move openings), and Handicap starting board options
@@ -20,7 +20,6 @@ This document outlines the features implemented in Turbo Reversi and the future 
 - [x] Full match history recording with post-game instant replay (manual stepping and auto-playback)
 - [x] CPU-vs-CPU Demo attract mode
 - [x] In-game pause menu for match actions, display options, audio toggles, and mid-match suspension
-- [ ] Additional puzzle packs and multistep tactical challenge sets
 - [ ] Configurable Arcade match rules (custom skill charges and obstacle density)
 
 ### Artificial Intelligence and Rivals
@@ -45,18 +44,18 @@ This document outlines the features implemented in Turbo Reversi and the future 
 - [x] Smooth cursor interpolation, placement animations, 3D disc-flip sprite animations, and particle effects (burst, critical, and firework)
 - [x] Screen-shake feedback, move-momentum sparkline, turning-point highlight, and victory celebration sequence
 - [x] Frame-time optimizations caching `BG_B` damask fills, dialog frames, and HUD portrait tilemaps across frames
+- [x] Animated background accents for title and tournament victory screens
 - [ ] Rival portrait facial expression variants tied to mood state during gameplay
-- [ ] Animated background accents for title and tournament victory screens
 
 ### Audio Subsystem
 
 - [x] Custom YM2612 FM synthesizer driver with 4-operator patches for electric piano, pad, acoustic bass, vibraphone, percussion, and SFX voices
 - [x] SN76489 PSG sound channel integration for UI clicks, noise accents, and harmonic layers
-- [x] Six sequenced BGM tracks (Title, Zen, Bossa, Swing, Blitz, and Hurry) with automatic low-time hurry switching
+- [x] Eight sequenced BGM tracks (Title, Zen, Bossa, Swing, Blitz, Hurry, Nyx Punk, and Don Ham Boss) with per-rival signature themes and
+  automatic low-time hurry switching
 - [x] Thirteen gameplay and UI sound effects covering cursor movement, disc placement, cascading flips, corners, skills, alerts, and fanfares
-- [x] Interactive Jukebox screen covering all 6 BGM tracks and all 13 sound effects
+- [x] Interactive Jukebox screen covering all 8 BGM tracks and all 13 sound effects
 - [x] Persistent sound toggle and in-match BGM selector
-- [ ] Per-rival signature BGM themes for Tournament and VS matches
 
 ### Save Data and Persistence
 
@@ -65,8 +64,8 @@ This document outlines the features implemented in Turbo Reversi and the future 
 - [x] Persistent user preferences for sound, legal-move hints, theme, BGM track, and disc skin
 - [x] Mid-match suspend and resume (`SUS1` format) storing full board, clocks, Arcade state, and move history with static `SuspendData` allocation
 - [x] Save Data management screen displaying career stats, suspend preview, suspend clearing, and confirmed full reset
-- [ ] Multiple suspend slots for keeping separate 1P, Tournament, and 2P matches in progress
-- [ ] Saved replay bookmarks for reviewing favorite completed matches after power-off
+- [x] Multiple suspend slots (3) for keeping separate 1P, Tournament, and 2P matches in progress
+- [x] Saved replay bookmarks (3) for reviewing favorite completed matches after power-off
 
 ### Build, Testing, and Tooling
 
@@ -84,8 +83,8 @@ This document outlines the features implemented in Turbo Reversi and the future 
 
 - [x] PAL 50 Hz timing compensation for clocks, animation cadence, and music tempo
 - [x] 6-button Sega Genesis controller support with quick shortcuts for Undo, Coach, Hints, Theme, Jukebox, and Replay controls
-- [ ] Sega Mouse peripheral support for direct board cursor aiming
+- [x] Sega Mouse peripheral support for direct board cursor aiming
 - [ ] Real hardware verification on Sega Genesis and Mega Drive consoles via flash cartridge (NTSC and PAL)
 - [ ] Localization support for additional languages (such as Japanese and European region text)
-- [ ] Post-match move analysis highlighting blunders and alternative lines from the replay screen
+- [x] Post-match move analysis highlighting blunders and alternative lines from the replay screen
 - [ ] Link-cable or MegaWiFi online multiplayer exploration

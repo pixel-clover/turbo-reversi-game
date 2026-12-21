@@ -13,7 +13,7 @@ __attribute__((externally_visible)) const ROMHeader rom_header = {
     "TURBO REVERSI                                   ",
     "GM 00000002-00",
     0x000,
-    "JD              ",
+    "J6M             ",
     0x00000000,
 #if (ENABLE_BANK_SWITCH != 0)
     0x003FFFFF,

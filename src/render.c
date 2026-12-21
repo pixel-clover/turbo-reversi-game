@@ -1,4 +1,5 @@
 #include "render.h"
+#include "ai.h"
 #include "audio.h"
 #include "puzzles.h"
 #include "resources.h"
@@ -26,7 +27,10 @@ static u8 galleryIdx = 0;
 static u8 jukeboxBgmIdx = 0;
 static u8 jukeboxSfxIdx = 0;
 static u8 saveDataMenuRow = 0;
+static u8 saveDataSuspSlot = 0;
+static u8 saveDataRplSlot = 0;
 static bool saveDataConfirm = FALSE;
+static bool gameoverReplaySaved = FALSE;
 static u8 loadedHudRival = 255;
 static bool hudPortraitMapped = FALSE;
 static bool menuDirty = TRUE;
@@ -89,9 +93,17 @@ void render_set_jukebox_state(u8 bgmIdx, u8 sfxIdx) {
   menuDirty = TRUE;
 }
 
-void render_set_savedata_state(u8 row, bool confirming) {
+void render_set_savedata_state(u8 row, u8 suspSlot, u8 rplSlot,
+                               bool confirming) {
   saveDataMenuRow = row;
+  saveDataSuspSlot = (u8)(suspSlot % NUM_SUSPEND_SLOTS);
+  saveDataRplSlot = (u8)(rplSlot % NUM_REPLAY_SLOTS);
   saveDataConfirm = confirming;
+  menuDirty = TRUE;
+}
+
+void render_set_replay_saved(bool saved) {
+  gameoverReplaySaved = saved;
   menuDirty = TRUE;
 }
 
@@ -367,12 +379,34 @@ static void draw_hud(void) {
     VDP_setTextPalette(PAL0);
     sprintf(buf, "MV %02u/%02u", gGame.replayIndex, gGame.historyLen);
     VDP_drawTextBGFill(BG_A, buf, 28, 20, 10);
-    VDP_setTextPalette(PAL3);
-    VDP_drawTextBGFill(BG_A, gGame.replayAuto ? "AUTO PLAY" : "STEP MODE", 28,
-                       21, 10);
+    if (gGame.replayAnalysisValid && gGame.replayBestMove < BOARD_SIZE) {
+      const char *verdict = "OPTIMAL!";
+      u8 vPal = PAL3;
+      if (gGame.replayEvalSwing >= 40) {
+        verdict = "BLUNDER!";
+        vPal = PAL2;
+      } else if (gGame.replayEvalSwing >= 15) {
+        verdict = "INACC.";
+        vPal = PAL2;
+      } else if (gGame.replayEvalSwing > 0) {
+        verdict = "GOOD MOVE";
+        vPal = PAL0;
+      }
+      VDP_setTextPalette(PAL3);
+      sprintf(buf, "BEST: %c%u", 'A' + (gGame.replayBestMove & 7),
+              (unsigned)((gGame.replayBestMove >> 3) + 1));
+      VDP_drawTextBGFill(BG_A, buf, 28, 21, 10);
+      VDP_setTextPalette(vPal);
+      VDP_drawTextBGFill(BG_A, verdict, 28, 22, 10);
+    } else {
+      VDP_setTextPalette(PAL3);
+      VDP_drawTextBGFill(BG_A, gGame.replayAuto ? "AUTO PLAY" : "STEP MODE", 28,
+                         21, 10);
+      VDP_drawTextBGFill(BG_A, "", 28, 22, 10);
+    }
     VDP_setTextPalette(PAL0);
     VDP_drawTextBGFill(BG_A, "L/R:STEP", 28, 23, 10);
-    VDP_drawTextBGFill(BG_A, "A:AUTO", 28, 24, 10);
+    VDP_drawTextBGFill(BG_A, "A:AU C:AN", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "B/ST:EXIT", 28, 25, 10);
     return;
   }
@@ -837,9 +871,14 @@ static void draw_gameover_overlay(void) {
 
   VDP_setTextPalette(PAL0);
   if (gGame.historyLen > 0) {
-    VDP_drawTextBG(BG_A, "C:    REPLAY", 5, 19);
+    VDP_drawTextBG(BG_A, "C:REPLAY   B:TITLE", 5, 19);
+    VDP_setTextPalette(gameoverReplaySaved ? PAL3 : PAL0);
+    VDP_drawTextBGFill(
+        BG_A, gameoverReplaySaved ? "DN: REPLAY SAVED!" : "DN: SAVE REPLAY", 5,
+        20, 18);
+  } else {
+    VDP_drawTextBG(BG_A, "B:    TITLE", 5, 19);
   }
-  VDP_drawTextBG(BG_A, "B:    TITLE", 5, 21);
 }
 
 static void draw_splash_screen(void) {
@@ -936,9 +975,10 @@ static void draw_gallery_screen(void) {
 
 static void draw_jukebox_screen(void) {
   char buf[34];
-  static const char *const BGM_LABELS[6] = {
-      "TITLE LOUNGE (136)", "ZEN BALLAD (94)",  "BOSSA JAZZ (115)",
-      "SWING JAZZ (150)",   "BLITZ RUSH (214)", "HURRY TENSION"};
+  static const char *const BGM_LABELS[8] = {
+      "TITLE LOUNGE (136)", "ZEN BALLAD (94)",   "BOSSA JAZZ (115)",
+      "SWING JAZZ (150)",   "BLITZ RUSH (214)",  "HURRY TENSION",
+      "NYX PUNK (165)",     "DON HAM BOSS (188)"};
   static const char *const SFX_LABELS[13] = {
       "CURSOR TICK", "STONE CLACK",     "FLIP MARIMBA",   "CORNER BRASS",
       "COACH CHIME", "INVALID BUZZ",    "TURN PASS",      "UNDO STEP",
@@ -952,10 +992,10 @@ static void draw_jukebox_screen(void) {
     VDP_drawTextBG(BG_A, "== SOUND TEST / JUKEBOX ==", 7, 4);
 
     VDP_setTextPalette(PAL0);
-    sprintf(buf, "BGM TRACK (L/R) %u/6:", (unsigned)((jukeboxBgmIdx % 6) + 1));
+    sprintf(buf, "BGM TRACK (L/R) %u/8:", (unsigned)((jukeboxBgmIdx % 8) + 1));
     VDP_drawTextBGFill(BG_A, buf, 6, 7, 28);
     VDP_setTextPalette(PAL3);
-    sprintf(buf, "< %-18s >", BGM_LABELS[jukeboxBgmIdx % 6]);
+    sprintf(buf, "< %-18s >", BGM_LABELS[jukeboxBgmIdx % 8]);
     VDP_drawTextBGFill(BG_A, buf, 6, 9, 28);
 
     VDP_setTextPalette(PAL0);
@@ -1001,7 +1041,9 @@ static void draw_savedata_screen(void) {
   u8 puzCleared = 0, galUnlocked = 0, i;
   u8 sm = 0, sl = 2;
   u16 sb = 2, sw = 2;
-  bool hasSusp = save_suspend_peek(&sm, &sl, &sb, &sw);
+  u8 rm = 0, rb = 0, rw = 0, rmv = 0;
+  bool hasSusp = save_suspend_peek_slot(saveDataSuspSlot, &sm, &sl, &sb, &sw);
+  bool hasRpl = save_replay_peek_slot(saveDataRplSlot, &rm, &rb, &rw, &rmv);
 
   for (i = 0; i < NUM_PUZZLES; i++) {
     if (saveData.puzzlesClearedMask & (1U << i))
@@ -1020,15 +1062,15 @@ static void draw_savedata_screen(void) {
 
   VDP_setTextPalette(PAL0);
   sprintf(buf, "ELO: %4u (%-9s)", saveData.elo, save_rank_name(saveData.elo));
-  VDP_drawTextBGFill(BG_A, buf, 6, 7, 28);
+  VDP_drawTextBGFill(BG_A, buf, 6, 6, 28);
 
-  sprintf(buf, "BEST STREAK: %-2u  PUZ: %2u/12", saveData.bestStreak,
-          puzCleared);
-  VDP_drawTextBGFill(BG_A, buf, 6, 9, 28);
+  sprintf(buf, "BEST STREAK: %-2u  PUZ: %2u/%02u", saveData.bestStreak,
+          puzCleared, (unsigned)NUM_PUZZLES);
+  VDP_drawTextBGFill(BG_A, buf, 6, 8, 28);
 
   sprintf(buf, "GALLERY: %u/5     TRN: %s", galUnlocked,
           saveData.tourneyCleared ? "CLR" : "---");
-  VDP_drawTextBGFill(BG_A, buf, 6, 11, 28);
+  VDP_drawTextBGFill(BG_A, buf, 6, 10, 28);
 
   VDP_setTextPalette(hasSusp ? PAL3 : PAL0);
   if (hasSusp) {
@@ -1037,30 +1079,52 @@ static void draw_savedata_screen(void) {
                        : (sm == GMODE_ARCADE) ? "ARC"
                        : (sm == GMODE_2P)     ? "2P"
                                               : "1P";
-    sprintf(buf, "SUSPEND: %s LV%u BLK%02u-WHT%02u", mTag, sl, sb, sw);
+    sprintf(buf, "SUSP S%u: %s LV%u B%02u-W%02u",
+            (unsigned)(saveDataSuspSlot + 1), mTag, sl, sb, sw);
   } else {
-    sprintf(buf, "SUSPEND: NONE");
+    sprintf(buf, "SUSP S%u: EMPTY", (unsigned)(saveDataSuspSlot + 1));
   }
-  VDP_drawTextBGFill(BG_A, buf, 6, 13, 28);
+  VDP_drawTextBGFill(BG_A, buf, 6, 12, 28);
+
+  VDP_setTextPalette(hasRpl ? PAL3 : PAL0);
+  if (hasRpl) {
+    const char *rTag = (rm == GMODE_TOURNEY)  ? "TRN"
+                       : (rm == GMODE_PUZZLE) ? "PUZ"
+                       : (rm == GMODE_ARCADE) ? "ARC"
+                       : (rm == GMODE_2P)     ? "2P"
+                                              : "1P";
+    sprintf(buf, "RPL  S%u: %s B%02u-W%02u %2uM",
+            (unsigned)(saveDataRplSlot + 1), rTag, rb, rw, rmv);
+  } else {
+    sprintf(buf, "RPL  S%u: EMPTY", (unsigned)(saveDataRplSlot + 1));
+  }
+  VDP_drawTextBGFill(BG_A, buf, 6, 14, 28);
 
   VDP_setTextPalette((saveDataMenuRow == 0) ? PAL3 : PAL0);
-  sprintf(buf, "%c RESUME MATCH", (saveDataMenuRow == 0) ? '>' : ' ');
-  VDP_drawTextBGFill(BG_A, buf, 6, 16, 26);
+  sprintf(buf, "%c RESUME SUSP SLOT %u", (saveDataMenuRow == 0) ? '>' : ' ',
+          (unsigned)(saveDataSuspSlot + 1));
+  VDP_drawTextBGFill(BG_A, buf, 6, 16, 28);
 
   VDP_setTextPalette((saveDataMenuRow == 1) ? PAL3 : PAL0);
-  sprintf(buf, "%c CLEAR SAVED MATCH", (saveDataMenuRow == 1) ? '>' : ' ');
-  VDP_drawTextBGFill(BG_A, buf, 6, 18, 26);
+  sprintf(buf, "%c CLEAR SUSP SLOT %u", (saveDataMenuRow == 1) ? '>' : ' ',
+          (unsigned)(saveDataSuspSlot + 1));
+  VDP_drawTextBGFill(BG_A, buf, 6, 18, 28);
 
-  VDP_setTextPalette((saveDataMenuRow == 2) ? PAL2 : PAL0);
-  sprintf(buf, "%c RESET ALL DATA", (saveDataMenuRow == 2) ? '>' : ' ');
-  VDP_drawTextBGFill(BG_A, buf, 6, 20, 26);
+  VDP_setTextPalette((saveDataMenuRow == 2) ? PAL3 : PAL0);
+  sprintf(buf, "%c WATCH REPLAY SLOT %u", (saveDataMenuRow == 2) ? '>' : ' ',
+          (unsigned)(saveDataRplSlot + 1));
+  VDP_drawTextBGFill(BG_A, buf, 6, 20, 28);
+
+  VDP_setTextPalette((saveDataMenuRow == 3) ? PAL2 : PAL0);
+  sprintf(buf, "%c RESET ALL DATA", (saveDataMenuRow == 3) ? '>' : ' ');
+  VDP_drawTextBGFill(BG_A, buf, 6, 22, 28);
 
   if (saveDataConfirm) {
     VDP_setTextPalette(PAL2);
-    VDP_drawTextBGFill(BG_A, "ERASE ALL DATA? A:YES B:NO", 6, 23, 28);
+    VDP_drawTextBGFill(BG_A, "ERASE ALL DATA? A:YES B:NO", 6, 24, 28);
   } else {
     VDP_setTextPalette(PAL2);
-    VDP_drawTextBGFill(BG_A, "U/D:SELECT  A:OK  B:BACK", 6, 23, 28);
+    VDP_drawTextBGFill(BG_A, "U/D:ROW L/R:SLOT A:OK B:BK", 6, 24, 28);
   }
 }
 
@@ -1346,6 +1410,24 @@ void render_frame(void) {
     SPR_setFrame(sprFlips[1], fRight);
     SPR_setVisibility(sprFlips[1], VISIBLE);
 
+    SPR_setPosition(sprFx[0], 14, 14);
+    SPR_setFrame(sprFx[0], (animTick >> 3) & 7);
+    SPR_setVisibility(sprFx[0], VISIBLE);
+
+    SPR_setPosition(sprFx[1], 286, 14);
+    SPR_setFrame(sprFx[1], ((animTick >> 3) + 4) & 7);
+    SPR_setVisibility(sprFx[1], VISIBLE);
+
+    if (saveData.tourneyCleared) {
+      SPR_setPosition(sprFx[2], 62, 50);
+      SPR_setFrame(sprFx[2], ((animTick >> 2) + 2) & 7);
+      SPR_setVisibility(sprFx[2], VISIBLE);
+
+      SPR_setPosition(sprFx[3], 242, 50);
+      SPR_setFrame(sprFx[3], ((animTick >> 2) + 6) & 7);
+      SPR_setVisibility(sprFx[3], VISIBLE);
+    }
+
     SPR_update();
     return;
   }
@@ -1392,12 +1474,27 @@ void render_frame(void) {
       menuDirty = FALSE;
     }
     hide_all_sprites();
+    if (gGame.gameMode == GMODE_TOURNEY && gGame.winner == gGame.humanColor) {
+      SPR_setPosition(sprFirework[0], 20, 14);
+      SPR_setFrame(sprFirework[0], (animTick >> 2) & 7);
+      SPR_setVisibility(sprFirework[0], VISIBLE);
+
+      SPR_setPosition(sprFirework[1], 184, 14);
+      SPR_setFrame(sprFirework[1], ((animTick >> 2) + 4) & 7);
+      SPR_setVisibility(sprFirework[1], VISIBLE);
+    }
     SPR_update();
     return;
   }
 
   if (gGame.screen == SMODE_REPLAY) {
     hide_all_sprites();
+    if (gGame.replayAnalysisValid && gGame.replayBestMove < BOARD_SIZE) {
+      SPR_setPosition(sprCoach, (s16)(16 + (gGame.replayBestMove & 7) * 24),
+                      (s16)(16 + (gGame.replayBestMove >> 3) * 24));
+      SPR_setFrame(sprCoach, (animTick >> 2) & 7);
+      SPR_setVisibility(sprCoach, VISIBLE);
+    }
     SPR_update();
     return;
   }

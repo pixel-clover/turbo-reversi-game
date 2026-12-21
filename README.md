@@ -11,11 +11,28 @@ Turbo Reversi is a modern Reversi game for the Sega Genesis/Mega Drive made usin
 
 ### Features
 
-To be added.
+- Single-player, local 2-player, 4-stage Tournament, Arcade (obstacles, 2x bonus tiles, and three skills), 16 tactical puzzles, and Demo modes.
+- Five CPU rivals (Nyx, Lilith, Morgana, Reina, and unlockable boss Don Ham) with a 24-line opening book, alpha-beta search, and an exact endgame
+  solver.
+- Four 9-bit Sanzo Wada color themes (Peacock, Kyoto Zen, Midnight, and Vermilion) and four selectable disc skins.
+- Custom YM2612 FM and SN76489 PSG audio driver with per-rival signature BGM themes, Blitz and Hurry tracks, 13 sound effects, and a Jukebox.
+- Battery-backed SRAM saving career stats, Elo ratings, 3 suspend slots, and 3 saved replay bookmarks with post-match move analysis.
+- NTSC 60 Hz and PAL 50 Hz timing compensation, 3-button and 6-button controller shortcuts, and Sega Mouse support.
+
+See [ROADMAP.md](ROADMAP.md) for the full feature list and planned work.
 
 ### Quickstart
 
-To be added.
+Use Nix and Docker on the host machine to build and run the ROM:
+
+```bash
+nix develop -c make all
+nix develop -c make test
+nix develop -c make play
+```
+
+During gameplay, press D-pad (or Sega Mouse) to move, `A` to place a disc, `B` or `Y` to undo, `C` for Coach or Arcade skill, `X` for Coach, `Z` to
+toggle hints, `MODE` to cycle themes, and `START` to pause.
 
 ---
 

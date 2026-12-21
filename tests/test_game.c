@@ -41,6 +41,15 @@ BgmTrack audio_game_bgm_track(u8 bgmIndex) {
   (void)bgmIndex;
   return BGM_GAME_ZEN;
 }
+BgmTrack audio_rival_bgm_track(u8 aiLevel) {
+  (void)aiLevel;
+  return BGM_GAME_BOSSA;
+}
+BgmTrack audio_resolve_game_bgm(u8 bgmIndex, u8 aiLevel) {
+  (void)bgmIndex;
+  (void)aiLevel;
+  return BGM_GAME_ZEN;
+}
 
 /* --- Test harness --- */
 
@@ -483,6 +492,158 @@ static void test_default_theme_is_vermilion(void) {
   ASSERT_TRUE(saveData.themeIndex == DEFAULT_THEME_INDEX);
 }
 
+static void test_new_puzzles_12_to_15(void) {
+  /* Puzzle 12 (EDGE LOCK): H1 (7) wins, A1 (0) fails */
+  test_sram_reset();
+  save_load();
+  reversi_init();
+  gGame.gameMode = GMODE_PUZZLE;
+  gGame.puzzleIndex = 12;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  ASSERT_TRUE(reversi_try_human_move(7));
+  step_until_idle();
+  while (gGame.screen == SMODE_PLAYING && reversi_is_human_turn()) {
+    u32 seed = 1;
+    u8 mv2 = ai_choose_move(gGame.board, CELL_BLACK, 5, NULL, 0, &seed);
+    ASSERT_TRUE(mv2 < BOARD_SIZE);
+    ASSERT_TRUE(reversi_try_human_move(mv2));
+    step_until_idle();
+  }
+  ASSERT_TRUE(gGame.screen == SMODE_GAMEOVER);
+  ASSERT_TRUE(gGame.puzzleSolved == TRUE);
+
+  /* Puzzle 13 (NORTH FORK): H1 (7) solves */
+  reversi_init();
+  gGame.gameMode = GMODE_PUZZLE;
+  gGame.puzzleIndex = 13;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  ASSERT_TRUE(reversi_try_human_move(7));
+  step_until_idle();
+  ASSERT_TRUE(gGame.puzzleSolved == TRUE);
+
+  /* Puzzle 14 (STAR BURST): D4 (27) flips 7 discs and solves */
+  reversi_init();
+  gGame.gameMode = GMODE_PUZZLE;
+  gGame.puzzleIndex = 14;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  ASSERT_TRUE(reversi_try_human_move(27));
+  step_until_idle();
+  ASSERT_TRUE(gGame.puzzleSolved == TRUE);
+
+  /* Puzzle 15 (APEX CROWN): F8 (61) wins */
+  reversi_init();
+  gGame.gameMode = GMODE_PUZZLE;
+  gGame.puzzleIndex = 15;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  ASSERT_TRUE(reversi_try_human_move(61));
+  step_until_idle();
+  while (gGame.screen == SMODE_PLAYING && reversi_is_human_turn()) {
+    u32 seed = 1;
+    u8 mvNext = ai_choose_move(gGame.board, CELL_BLACK, 5, NULL, 0, &seed);
+    ASSERT_TRUE(mvNext < BOARD_SIZE);
+    ASSERT_TRUE(reversi_try_human_move(mvNext));
+    step_until_idle();
+  }
+  ASSERT_TRUE(gGame.puzzleSolved == TRUE);
+}
+
+static void test_replay_move_analysis(void) {
+  u8 mv;
+  test_sram_reset();
+  save_load();
+  reversi_init();
+  gGame.gameMode = GMODE_1P;
+  gGame.aiLevel = 1;
+  gGame.humanColor = CELL_BLACK;
+  gGame.startOpt = START_STD;
+  gGame.timeOpt = TIME_NONE;
+  reversi_start_match();
+  reversi_begin_from_vs();
+
+  mv = first_legal_move();
+  ASSERT_TRUE(mv < BOARD_SIZE);
+  ASSERT_TRUE(reversi_try_human_move(mv));
+  step_until_idle();
+
+  reversi_start_replay();
+  ASSERT_TRUE(gGame.screen == SMODE_REPLAY);
+  ASSERT_TRUE(reversi_analyze_replay_move() == TRUE);
+  ASSERT_TRUE(gGame.replayAnalysisValid == TRUE);
+  ASSERT_TRUE(gGame.replayBestMove < BOARD_SIZE);
+  ASSERT_TRUE(reversi_get_flips(gGame.board, gGame.replayBestMove,
+                                gGame.historyPlayer[0], NULL) > 0);
+}
+
+static void test_multi_slot_suspend_and_replay_bookmarks(void) {
+  u8 mv;
+  u16 blk1p, blkTrn, blk2p;
+  u8 rplSlot = 255;
+
+  test_sram_reset();
+  save_load();
+
+  /* Slot 0: 1P match */
+  reversi_init();
+  gGame.gameMode = GMODE_1P;
+  gGame.aiLevel = 1;
+  gGame.humanColor = CELL_BLACK;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  mv = first_legal_move();
+  ASSERT_TRUE(reversi_try_human_move(mv));
+  step_until_idle();
+  blk1p = gGame.countBlack;
+  ASSERT_TRUE(reversi_suspend_match());
+
+  /* Slot 1: Tournament match */
+  reversi_init();
+  gGame.gameMode = GMODE_TOURNEY;
+  gGame.tourneyStage = 1;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  mv = first_legal_move();
+  ASSERT_TRUE(reversi_try_human_move(mv));
+  step_until_idle();
+  blkTrn = gGame.countBlack;
+  ASSERT_TRUE(reversi_suspend_match());
+
+  /* Slot 2: 2P match */
+  reversi_init();
+  gGame.gameMode = GMODE_2P;
+  reversi_start_match();
+  mv = first_legal_move();
+  ASSERT_TRUE(reversi_try_human_move(mv));
+  step_until_idle();
+  blk2p = gGame.countBlack;
+  ASSERT_TRUE(reversi_suspend_match());
+
+  /* Save replay bookmark from 2P history */
+  ASSERT_TRUE(reversi_save_replay_bookmark(&rplSlot) == TRUE);
+  ASSERT_TRUE(rplSlot < NUM_REPLAY_SLOTS);
+
+  /* Cold reload SRAM */
+  save_load();
+  ASSERT_TRUE(save_has_suspend_slot(0) == TRUE);
+  ASSERT_TRUE(save_has_suspend_slot(1) == TRUE);
+  ASSERT_TRUE(save_has_suspend_slot(2) == TRUE);
+  ASSERT_TRUE(save_has_replay_slot(rplSlot) == TRUE);
+
+  ASSERT_TRUE(reversi_resume_match_slot(0) == TRUE);
+  ASSERT_TRUE(gGame.countBlack == blk1p);
+  ASSERT_TRUE(reversi_resume_match_slot(1) == TRUE);
+  ASSERT_TRUE(gGame.countBlack == blkTrn);
+  ASSERT_TRUE(reversi_resume_match_slot(2) == TRUE);
+  ASSERT_TRUE(gGame.countBlack == blk2p);
+
+  ASSERT_TRUE(reversi_load_replay_bookmark(rplSlot) == TRUE);
+  ASSERT_TRUE(gGame.screen == SMODE_REPLAY);
+  ASSERT_TRUE(gGame.historyLen == 1);
+}
+
 int main(void) {
   printf("Running Turbo Reversi host unit tests...\n");
   RUN_TEST(test_xot_openings_all_legal);
@@ -499,6 +660,9 @@ int main(void) {
   RUN_TEST(test_opening_book_diversity_and_legality);
   RUN_TEST(test_endgame_solver_10_and_12_empty);
   RUN_TEST(test_default_theme_is_vermilion);
+  RUN_TEST(test_new_puzzles_12_to_15);
+  RUN_TEST(test_replay_move_analysis);
+  RUN_TEST(test_multi_slot_suspend_and_replay_bookmarks);
   printf("Results: %d run, %d failed\n", testsRun, testsFailed);
   return testsFailed ? 1 : 0;
 }

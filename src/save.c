@@ -9,18 +9,35 @@
 #define SAVE_MAGIC_3 '4'
 
 #define SRAM_SUSPEND_OFF 128
+#define SRAM_SUSPEND_STRIDE 512
 #define SUSP_MAGIC_0 'S'
 #define SUSP_MAGIC_1 'U'
 #define SUSP_MAGIC_2 'S'
 #define SUSP_MAGIC_3 '1'
 
+#define SRAM_REPLAY_OFF 1664
+#define SRAM_REPLAY_STRIDE 384
+#define RPL_MAGIC_0 'R'
+#define RPL_MAGIC_1 'P'
+#define RPL_MAGIC_2 'L'
+#define RPL_MAGIC_3 '1'
+
 SaveData saveData;
-static bool suspendValid = FALSE;
-static u8 suspMode = 0;
-static u8 suspAiLvl = 2;
-static u16 suspBlk = 2;
-static u16 suspWht = 2;
+static bool suspendValid[NUM_SUSPEND_SLOTS];
+static u8 suspMode[NUM_SUSPEND_SLOTS];
+static u8 suspAiLvl[NUM_SUSPEND_SLOTS];
+static u16 suspBlk[NUM_SUSPEND_SLOTS];
+static u16 suspWht[NUM_SUSPEND_SLOTS];
+static u8 lastActiveSuspSlot = 0;
 static SuspendData suspScratch;
+
+static bool replayValid[NUM_REPLAY_SLOTS];
+static u8 rplMode[NUM_REPLAY_SLOTS];
+static u8 rplBlk[NUM_REPLAY_SLOTS];
+static u8 rplWht[NUM_REPLAY_SLOTS];
+static u8 rplMoves[NUM_REPLAY_SLOTS];
+static u8 nextReplaySlot = 0;
+static ReplayBookmark rplScratch;
 
 static void save_set_defaults(void) {
   u8 i;
@@ -114,9 +131,28 @@ static u16 compute_suspend_checksum(const SuspendData *s) {
   return sum;
 }
 
-static void cache_suspend_summary(const SuspendData *s) {
+static u16 compute_replay_checksum(const ReplayBookmark *r) {
+  u16 sum = 0x5250;
+  u16 i;
+  sum = (u16)(sum + r->gameMode * 3 + r->aiLevel * 5 + r->humanColor * 7 +
+              r->winner * 11);
+  sum =
+      (u16)(sum + r->countBlack * 13 + r->countWhite * 17 +
+            r->bestFlipCount * 19 + r->bestFlipMove * 23 + r->historyLen * 29);
+  for (i = 0; i < 64; i++) {
+    sum = (u16)(sum + (u16)r->startBoard[i] * (i + 1));
+    sum = (u16)(sum + (u16)r->historyPos[i] * 7);
+    sum = (u16)(sum + (u16)r->historyPlayer[i] * 11);
+    sum = (u16)(sum + (u16)(u8)r->scoreDiffHist[i] * 13);
+  }
+  return sum;
+}
+
+static void cache_suspend_summary(u8 slot, const SuspendData *s) {
   u16 cb = 0, cw = 0;
   u8 i;
+  if (slot >= NUM_SUSPEND_SLOTS)
+    return;
   for (i = 0; i < 64; i++) {
     u8 bonus = (s->gameMode == 3 && s->bonusMask[i]) ? 2 : 1;
     if (s->board[i] == 1)
@@ -124,11 +160,22 @@ static void cache_suspend_summary(const SuspendData *s) {
     else if (s->board[i] == 2)
       cw += bonus;
   }
-  suspMode = s->gameMode;
-  suspAiLvl = (s->gameMode == 1) ? (u8)(s->tourneyStage + 1) : s->aiLevel;
-  suspBlk = cb;
-  suspWht = cw;
-  suspendValid = TRUE;
+  suspMode[slot] = s->gameMode;
+  suspAiLvl[slot] = (s->gameMode == 1) ? (u8)(s->tourneyStage + 1) : s->aiLevel;
+  suspBlk[slot] = cb;
+  suspWht[slot] = cw;
+  suspendValid[slot] = TRUE;
+  lastActiveSuspSlot = slot;
+}
+
+static void cache_replay_summary(u8 slot, const ReplayBookmark *r) {
+  if (slot >= NUM_REPLAY_SLOTS)
+    return;
+  rplMode[slot] = r->gameMode;
+  rplBlk[slot] = r->countBlack;
+  rplWht[slot] = r->countWhite;
+  rplMoves[slot] = r->historyLen;
+  replayValid[slot] = TRUE;
 }
 
 void save_load(void) {
@@ -186,8 +233,21 @@ void save_load(void) {
     SRAM_disable();
   }
 
-  suspendValid = FALSE;
-  save_suspend_load(&suspScratch);
+  for (i = 0; i < NUM_SUSPEND_SLOTS; i++) {
+    suspendValid[i] = FALSE;
+    save_suspend_load_slot(i, &suspScratch);
+  }
+  for (i = 0; i < NUM_REPLAY_SLOTS; i++) {
+    replayValid[i] = FALSE;
+    save_replay_load_slot(i, &rplScratch);
+  }
+  lastActiveSuspSlot = 0;
+  for (i = 0; i < NUM_SUSPEND_SLOTS; i++) {
+    if (suspendValid[i]) {
+      lastActiveSuspSlot = i;
+      break;
+    }
+  }
 }
 
 void save_store(void) {
@@ -279,26 +339,70 @@ void save_record_match(u8 aiLevel, s8 outcome) {
   save_store();
 }
 
-bool save_has_suspend(void) { return suspendValid; }
+u8 save_default_suspend_slot(u8 gameMode) {
+  if (gameMode == 1)
+    return 1;
+  if (gameMode == 4)
+    return 2;
+  return 0;
+}
 
-bool save_suspend_peek(u8 *outMode, u8 *outAiLvl, u16 *outBlk, u16 *outWht) {
-  if (!suspendValid)
+u8 save_suspend_active_slot(void) {
+  u8 i;
+  if (lastActiveSuspSlot < NUM_SUSPEND_SLOTS &&
+      suspendValid[lastActiveSuspSlot]) {
+    return lastActiveSuspSlot;
+  }
+  for (i = 0; i < NUM_SUSPEND_SLOTS; i++) {
+    if (suspendValid[i])
+      return i;
+  }
+  return 0;
+}
+
+bool save_has_suspend_slot(u8 slot) {
+  if (slot >= NUM_SUSPEND_SLOTS)
+    return FALSE;
+  return suspendValid[slot];
+}
+
+bool save_has_suspend(void) {
+  u8 i;
+  for (i = 0; i < NUM_SUSPEND_SLOTS; i++) {
+    if (suspendValid[i])
+      return TRUE;
+  }
+  return FALSE;
+}
+
+bool save_suspend_peek_slot(u8 slot, u8 *outMode, u8 *outAiLvl, u16 *outBlk,
+                            u16 *outWht) {
+  if (slot >= NUM_SUSPEND_SLOTS || !suspendValid[slot])
     return FALSE;
   if (outMode)
-    *outMode = suspMode;
+    *outMode = suspMode[slot];
   if (outAiLvl)
-    *outAiLvl = suspAiLvl;
+    *outAiLvl = suspAiLvl[slot];
   if (outBlk)
-    *outBlk = suspBlk;
+    *outBlk = suspBlk[slot];
   if (outWht)
-    *outWht = suspWht;
+    *outWht = suspWht[slot];
   return TRUE;
 }
 
-void save_suspend_store(const SuspendData *s) {
-  u32 off = SRAM_SUSPEND_OFF;
+bool save_suspend_peek(u8 *outMode, u8 *outAiLvl, u16 *outBlk, u16 *outWht) {
+  return save_suspend_peek_slot(save_suspend_active_slot(), outMode, outAiLvl,
+                                outBlk, outWht);
+}
+
+void save_suspend_store_slot(u8 slot, const SuspendData *s) {
+  u32 off;
   u16 sum = compute_suspend_checksum(s);
   u8 i;
+
+  if (slot >= NUM_SUSPEND_SLOTS)
+    slot = 0;
+  off = (u32)SRAM_SUSPEND_OFF + (u32)slot * (u32)SRAM_SUSPEND_STRIDE;
 
   SRAM_enable();
   SRAM_writeByte(off++, SUSP_MAGIC_0);
@@ -344,14 +448,20 @@ void save_suspend_store(const SuspendData *s) {
   sram_write_u16(off, sum);
   SRAM_disable();
 
-  cache_suspend_summary(s);
+  cache_suspend_summary(slot, s);
 }
 
-bool save_suspend_load(SuspendData *out) {
-  u32 off = SRAM_SUSPEND_OFF;
+void save_suspend_store(const SuspendData *s) { save_suspend_store_slot(0, s); }
+
+bool save_suspend_load_slot(u8 slot, SuspendData *out) {
+  u32 off;
   u8 m0, m1, m2, m3;
   u8 i;
   u16 stored, calc;
+
+  if (slot >= NUM_SUSPEND_SLOTS)
+    return FALSE;
+  off = (u32)SRAM_SUSPEND_OFF + (u32)slot * (u32)SRAM_SUSPEND_STRIDE;
 
   SRAM_enableRO();
   m0 = SRAM_readByte(off++);
@@ -361,7 +471,7 @@ bool save_suspend_load(SuspendData *out) {
   if (m0 != SUSP_MAGIC_0 || m1 != SUSP_MAGIC_1 || m2 != SUSP_MAGIC_2 ||
       m3 != SUSP_MAGIC_3) {
     SRAM_disable();
-    suspendValid = FALSE;
+    suspendValid[slot] = FALSE;
     return FALSE;
   }
   out->gameMode = SRAM_readByte(off++);
@@ -405,25 +515,176 @@ bool save_suspend_load(SuspendData *out) {
 
   calc = compute_suspend_checksum(out);
   if (stored != calc || out->gameMode > 4 || out->historyLen > 64) {
-    suspendValid = FALSE;
+    suspendValid[slot] = FALSE;
     return FALSE;
   }
-  cache_suspend_summary(out);
+  cache_suspend_summary(slot, out);
   return TRUE;
 }
 
-void save_suspend_clear(void) {
+bool save_suspend_load(SuspendData *out) {
+  return save_suspend_load_slot(save_suspend_active_slot(), out);
+}
+
+void save_suspend_clear_slot(u8 slot) {
+  u32 off;
+  if (slot >= NUM_SUSPEND_SLOTS)
+    return;
+  off = (u32)SRAM_SUSPEND_OFF + (u32)slot * (u32)SRAM_SUSPEND_STRIDE;
   SRAM_enable();
-  SRAM_writeByte(SRAM_SUSPEND_OFF, 0);
-  SRAM_writeByte(SRAM_SUSPEND_OFF + 1, 0);
-  SRAM_writeByte(SRAM_SUSPEND_OFF + 2, 0);
-  SRAM_writeByte(SRAM_SUSPEND_OFF + 3, 0);
+  SRAM_writeByte(off, 0);
+  SRAM_writeByte(off + 1, 0);
+  SRAM_writeByte(off + 2, 0);
+  SRAM_writeByte(off + 3, 0);
   SRAM_disable();
-  suspendValid = FALSE;
+  suspendValid[slot] = FALSE;
+}
+
+void save_suspend_clear(void) {
+  u8 i;
+  for (i = 0; i < NUM_SUSPEND_SLOTS; i++)
+    save_suspend_clear_slot(i);
+}
+
+bool save_has_replay_slot(u8 slot) {
+  if (slot >= NUM_REPLAY_SLOTS)
+    return FALSE;
+  return replayValid[slot];
+}
+
+bool save_replay_peek_slot(u8 slot, u8 *outMode, u8 *outBlk, u8 *outWht,
+                           u8 *outMoves) {
+  if (slot >= NUM_REPLAY_SLOTS || !replayValid[slot])
+    return FALSE;
+  if (outMode)
+    *outMode = rplMode[slot];
+  if (outBlk)
+    *outBlk = rplBlk[slot];
+  if (outWht)
+    *outWht = rplWht[slot];
+  if (outMoves)
+    *outMoves = rplMoves[slot];
+  return TRUE;
+}
+
+void save_replay_store_slot(u8 slot, const ReplayBookmark *r) {
+  u32 off;
+  u16 sum = compute_replay_checksum(r);
+  u8 i;
+
+  if (slot >= NUM_REPLAY_SLOTS)
+    slot = 0;
+  off = (u32)SRAM_REPLAY_OFF + (u32)slot * (u32)SRAM_REPLAY_STRIDE;
+
+  SRAM_enable();
+  SRAM_writeByte(off++, RPL_MAGIC_0);
+  SRAM_writeByte(off++, RPL_MAGIC_1);
+  SRAM_writeByte(off++, RPL_MAGIC_2);
+  SRAM_writeByte(off++, RPL_MAGIC_3);
+  SRAM_writeByte(off++, r->gameMode);
+  SRAM_writeByte(off++, r->aiLevel);
+  SRAM_writeByte(off++, r->humanColor);
+  SRAM_writeByte(off++, r->winner);
+  SRAM_writeByte(off++, r->countBlack);
+  SRAM_writeByte(off++, r->countWhite);
+  SRAM_writeByte(off++, r->bestFlipCount);
+  SRAM_writeByte(off++, r->bestFlipMove);
+  SRAM_writeByte(off++, r->historyLen);
+  for (i = 0; i < 64; i++)
+    SRAM_writeByte(off++, r->startBoard[i]);
+  for (i = 0; i < 64; i++)
+    SRAM_writeByte(off++, r->historyPos[i]);
+  for (i = 0; i < 64; i++)
+    SRAM_writeByte(off++, r->historyPlayer[i]);
+  for (i = 0; i < 64; i++)
+    SRAM_writeByte(off++, (u8)r->scoreDiffHist[i]);
+  sram_write_u16(off, sum);
+  SRAM_disable();
+
+  cache_replay_summary(slot, r);
+}
+
+bool save_replay_load_slot(u8 slot, ReplayBookmark *out) {
+  u32 off;
+  u8 m0, m1, m2, m3;
+  u8 i;
+  u16 stored, calc;
+
+  if (slot >= NUM_REPLAY_SLOTS)
+    return FALSE;
+  off = (u32)SRAM_REPLAY_OFF + (u32)slot * (u32)SRAM_REPLAY_STRIDE;
+
+  SRAM_enableRO();
+  m0 = SRAM_readByte(off++);
+  m1 = SRAM_readByte(off++);
+  m2 = SRAM_readByte(off++);
+  m3 = SRAM_readByte(off++);
+  if (m0 != RPL_MAGIC_0 || m1 != RPL_MAGIC_1 || m2 != RPL_MAGIC_2 ||
+      m3 != RPL_MAGIC_3) {
+    SRAM_disable();
+    replayValid[slot] = FALSE;
+    return FALSE;
+  }
+  out->gameMode = SRAM_readByte(off++);
+  out->aiLevel = SRAM_readByte(off++);
+  out->humanColor = SRAM_readByte(off++);
+  out->winner = SRAM_readByte(off++);
+  out->countBlack = SRAM_readByte(off++);
+  out->countWhite = SRAM_readByte(off++);
+  out->bestFlipCount = SRAM_readByte(off++);
+  out->bestFlipMove = SRAM_readByte(off++);
+  out->historyLen = SRAM_readByte(off++);
+  for (i = 0; i < 64; i++)
+    out->startBoard[i] = SRAM_readByte(off++);
+  for (i = 0; i < 64; i++)
+    out->historyPos[i] = SRAM_readByte(off++);
+  for (i = 0; i < 64; i++)
+    out->historyPlayer[i] = SRAM_readByte(off++);
+  for (i = 0; i < 64; i++)
+    out->scoreDiffHist[i] = (s8)SRAM_readByte(off++);
+  stored = sram_read_u16(off);
+  SRAM_disable();
+
+  calc = compute_replay_checksum(out);
+  if (stored != calc || out->historyLen == 0 || out->historyLen > 64) {
+    replayValid[slot] = FALSE;
+    return FALSE;
+  }
+  cache_replay_summary(slot, out);
+  return TRUE;
+}
+
+void save_replay_clear_slot(u8 slot) {
+  u32 off;
+  if (slot >= NUM_REPLAY_SLOTS)
+    return;
+  off = (u32)SRAM_REPLAY_OFF + (u32)slot * (u32)SRAM_REPLAY_STRIDE;
+  SRAM_enable();
+  SRAM_writeByte(off, 0);
+  SRAM_writeByte(off + 1, 0);
+  SRAM_writeByte(off + 2, 0);
+  SRAM_writeByte(off + 3, 0);
+  SRAM_disable();
+  replayValid[slot] = FALSE;
+}
+
+u8 save_replay_next_slot(void) {
+  u8 i;
+  for (i = 0; i < NUM_REPLAY_SLOTS; i++) {
+    if (!replayValid[i])
+      return i;
+  }
+  i = nextReplaySlot;
+  nextReplaySlot = (u8)((nextReplaySlot + 1) % NUM_REPLAY_SLOTS);
+  return i;
 }
 
 void save_reset_all(void) {
+  u8 i;
   save_set_defaults();
   save_store();
   save_suspend_clear();
+  for (i = 0; i < NUM_REPLAY_SLOTS; i++)
+    save_replay_clear_slot(i);
+  nextReplaySlot = 0;
 }

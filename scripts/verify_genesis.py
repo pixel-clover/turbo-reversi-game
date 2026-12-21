@@ -324,11 +324,13 @@ def main() -> int:
     f_puz_solved = save_snap("08b_puzzle_solved.png")
     assert f_puz_solved != f_puz_start, "Puzzle 0 did not complete!"
 
-    # 8c. Enter Instant Replay from Game Over (Gen C), then return to Title (Gen B)
-    tap(RETRO_JOYPAD_GEN_C, wait=35)
+    # 8c. Save replay bookmark (Down), enter Replay (Gen C), analyze move (Gen C), return to Title (Gen B)
+    tap(RETRO_JOYPAD_DOWN, wait=6)
+    tap(RETRO_JOYPAD_GEN_C, wait=10)
+    tap(RETRO_JOYPAD_GEN_C, wait=10)
     f_replay = save_snap("08c_replay.png")
     assert f_replay != f_puz_solved, "Did not enter Instant Replay from Puzzle Game Over!"
-    tap(RETRO_JOYPAD_GEN_B, wait=40)
+    tap(RETRO_JOYPAD_GEN_B, wait=55)
 
     # 9. Title (at PUZZLES) -> ARCADE (Right x1) -> skip VS -> activate SHIELD on E4 (Gen C)
     tap(RETRO_JOYPAD_RIGHT, wait=4)
@@ -342,16 +344,16 @@ def main() -> int:
     # 10. Return to Title -> GALLERY (Right x3 from ARCADE) -> capture 112x112 portrait gallery
     tap(RETRO_JOYPAD_START, wait=6)
     tap(RETRO_JOYPAD_UP, wait=4)
-    tap(RETRO_JOYPAD_GEN_A, wait=40)
+    tap(RETRO_JOYPAD_GEN_A, wait=55)
     for _ in range(3):
         tap(RETRO_JOYPAD_RIGHT, wait=4)
-    tap(RETRO_JOYPAD_START, wait=40)
+    tap(RETRO_JOYPAD_START, wait=55)
     save_snap("10_gallery.png")
 
     # 11. Back to Title (Gen B) -> JUKEBOX (Right x1 from GALLERY) -> test BLITZ RUSH + SFX
-    tap(RETRO_JOYPAD_GEN_B, wait=40)
+    tap(RETRO_JOYPAD_GEN_B, wait=55)
     tap(RETRO_JOYPAD_RIGHT, wait=4)
-    tap(RETRO_JOYPAD_START, wait=40)
+    tap(RETRO_JOYPAD_START, wait=55)
     for _ in range(4):
         tap(RETRO_JOYPAD_RIGHT, wait=6)
     tap(RETRO_JOYPAD_DOWN, wait=4)
@@ -359,29 +361,30 @@ def main() -> int:
     save_snap("11_jukebox.png")
 
     # 12. Back to Title -> SAVE DATA (Right x1 from JUKEBOX) -> Save Data Manager & 2-step Reset prompt
-    tap(RETRO_JOYPAD_GEN_B, wait=40)
+    tap(RETRO_JOYPAD_GEN_B, wait=55)
     tap(RETRO_JOYPAD_RIGHT, wait=4)
-    tap(RETRO_JOYPAD_START, wait=40)
+    tap(RETRO_JOYPAD_START, wait=55)
     save_snap("12_savedata.png")
+    tap(RETRO_JOYPAD_DOWN, wait=4)
     tap(RETRO_JOYPAD_DOWN, wait=4)
     tap(RETRO_JOYPAD_DOWN, wait=4)
     tap(RETRO_JOYPAD_GEN_A, wait=6)
     save_snap("12b_reset_confirm.png")
     tap(RETRO_JOYPAD_GEN_B, wait=4)
-    tap(RETRO_JOYPAD_GEN_B, wait=40)
+    tap(RETRO_JOYPAD_GEN_B, wait=55)
 
     # 13. Mid-Match Suspend & Resume: wrap to 1P FREE -> play 1 move -> Pause -> SAVE & QUIT -> CONTINUE -> Resume
     tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_START, wait=55)
-    tap(RETRO_JOYPAD_START, wait=40)
+    tap(RETRO_JOYPAD_START, wait=55)
     run_frames(3, {RETRO_JOYPAD_GEN_A})
     run_frames(85)
     tap(RETRO_JOYPAD_START, wait=6)
     tap(RETRO_JOYPAD_UP, wait=3)
     tap(RETRO_JOYPAD_UP, wait=3)
-    tap(RETRO_JOYPAD_GEN_A, wait=40)
+    tap(RETRO_JOYPAD_GEN_A, wait=55)
     f_cont = save_snap("13_title_continue.png")
-    tap(RETRO_JOYPAD_START, wait=40)
+    tap(RETRO_JOYPAD_START, wait=55)
     f_resumed = save_snap("13b_resumed_match.png")
     assert f_resumed != f_cont, "Did not resume suspended match from CONTINUE!"
 
