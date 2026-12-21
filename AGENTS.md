@@ -45,7 +45,7 @@ Turbo Reversi is a modern Reversi game for the Sega Genesis and Mega Drive made 
 - Text width limits: HUD row 19 (`ai_hud_name`) allows at most 11 characters, HUD row 20 (`ai_mood_quip`) allows at most 10 characters, and match
   intro quotes (`ai_vs_quote`) allow at most 24 characters. The title logo in `build_bg_title()` must stay above tile row 7 (`y = 56..63`), where the
   Elo and champion banner renders.
-- Open-source and trademark hygiene: keep the MIT License and `patch-gg/pixelfx` attribution in `tools/pixelfx_src/NOTICE.md`. Avoid third-party board
+- Open-source and trademark hygiene: keep the GPLv3 code license in `LICENSE`, the CC BY-SA 4.0 asset license in `LICENSE-ASSETS.md`, and the `patch-gg/pixelfx` MIT attribution in `tools/pixelfx_src/NOTICE.md`. Avoid third-party board
   game trademarks, avoid `"16-BIT"` in game UI or the ROM header, and avoid local machine paths.
 
 ## Verification Checklist

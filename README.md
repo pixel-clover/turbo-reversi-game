@@ -2,7 +2,7 @@
 
 [![Tests](https://img.shields.io/github/actions/workflow/status/pixel-clover/turbo-reversi-game/tests.yml?label=tests&style=flat&labelColor=282c34&logo=github)](https://github.com/pixel-clover/turbo-reversi-game/actions/workflows/tests.yml)
 [![Lints](https://img.shields.io/github/actions/workflow/status/pixel-clover/turbo-reversi-game/lints.yml?label=lints&style=flat&labelColor=282c34&logo=github)](https://github.com/pixel-clover/turbo-reversi-game/actions/workflows/tests.yml)
-[![License](https://img.shields.io/badge/license-MIT-007ec6?label=license&style=flat&labelColor=282c34&logo=open-source-initiative)](https://github.com/pixel-clover/turbo-reversi-game/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-GPLv3-007ec6?label=license&style=flat&labelColor=282c34&logo=open-source-initiative)](https://github.com/pixel-clover/turbo-reversi-game/blob/main/LICENSE)
 
 ---
 
@@ -24,4 +24,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to make a contribution
 
 ### License
 
-This project is licensed under the MIT License (see [LICENSE](LICENSE)).
+- The source code is licensed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)).
+- The game assets like the artwork, portraits, and music are licensed under CC BY-SA 4.0 (see [LICENSE-ASSETS.md](LICENSE-ASSETS.md)).
