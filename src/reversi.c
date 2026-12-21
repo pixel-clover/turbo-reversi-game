@@ -29,14 +29,19 @@ static bool is_corner(u8 pos) {
   return (pos == 0 || pos == 7 || pos == 56 || pos == 63);
 }
 
+u16 reversi_fps(void) { return IS_PAL_SYSTEM ? 50 : 60; }
+
+static u32 hurry_threshold_frames(void) { return 30UL * (u32)reversi_fps(); }
+
 static u32 initial_time_frames(TimeOption opt) {
+  u32 fpm = 60UL * (u32)reversi_fps();
   switch (opt) {
   case TIME_5MIN:
-    return 5UL * 60UL * 60UL;
+    return 5UL * fpm;
   case TIME_15MIN:
-    return 15UL * 60UL * 60UL;
+    return 15UL * fpm;
   case TIME_30MIN:
-    return 30UL * 60UL * 60UL;
+    return 30UL * fpm;
   default:
     return 0;
   }
@@ -76,9 +81,10 @@ static void sync_bgm(void) {
     if (chosen == BGM_NONE) {
       audio_set_bgm(BGM_NONE);
     } else {
-      bool urgent = (gGame.timeOpt != TIME_NONE &&
-                     (gGame.timeFrames[CELL_BLACK] <= 30 * 60 ||
-                      gGame.timeFrames[CELL_WHITE] <= 30 * 60));
+      bool urgent =
+          (gGame.timeOpt != TIME_NONE &&
+           (gGame.timeFrames[CELL_BLACK] <= hurry_threshold_frames() ||
+            gGame.timeFrames[CELL_WHITE] <= hurry_threshold_frames()));
       audio_set_bgm(urgent ? BGM_HURRY : chosen);
     }
   } else {
@@ -88,7 +94,7 @@ static void sync_bgm(void) {
 
 void reversi_init(void) {
   gGame.screen = SMODE_SPLASH;
-  gGame.splashFrames = 165;
+  gGame.splashFrames = IS_PAL_SYSTEM ? 138 : 165;
   gGame.gameMode = save_has_suspend() ? GMODE_CONTINUE : GMODE_1P;
   gGame.aiLevel = 2;
   gGame.tourneyStage = 0;
@@ -273,7 +279,7 @@ static void finish_game(bool timeExpired, u8 loserColor) {
 
   if (gGame.gameMode == GMODE_2P || gGame.gameMode == GMODE_DEMO ||
       winner == CELL_EMPTY || winner == gGame.humanColor) {
-    gGame.winCelebFrames = 45;
+    gGame.winCelebFrames = IS_PAL_SYSTEM ? 38 : 45;
   } else {
     gGame.winCelebFrames = 0;
   }
@@ -475,7 +481,9 @@ static void apply_move_internal(u8 pos, u8 player) {
   }
 
   if (!reversi_is_human_turn()) {
-    gGame.aiThinkFrames = (gGame.gameMode == GMODE_DEMO) ? 20 : 18;
+    gGame.aiThinkFrames = (gGame.gameMode == GMODE_DEMO)
+                              ? (IS_PAL_SYSTEM ? 17 : 20)
+                              : (IS_PAL_SYSTEM ? 15 : 18);
     if (gGame.rivalMoodFrames == 0)
       gGame.rivalMood = MOOD_THINK;
   } else if (gGame.rivalMoodFrames == 0) {
@@ -567,7 +575,8 @@ void reversi_start_match(void) {
   gGame.hurryPlayed[CELL_WHITE] = FALSE;
 
   gGame.consecutivePasses = 0;
-  gGame.aiThinkFrames = (!reversi_is_human_turn()) ? 22 : 0;
+  gGame.aiThinkFrames =
+      (!reversi_is_human_turn()) ? (IS_PAL_SYSTEM ? 18 : 22) : 0;
   gGame.status = STATUS_YOUR_TURN;
   gGame.statusFrames = 0;
   gGame.lastFlipCount = 0;
@@ -590,7 +599,7 @@ void reversi_start_match(void) {
   if (gGame.gameMode == GMODE_1P || gGame.gameMode == GMODE_TOURNEY ||
       gGame.gameMode == GMODE_ARCADE) {
     gGame.screen = SMODE_VS;
-    gGame.vsFrames = 210;
+    gGame.vsFrames = IS_PAL_SYSTEM ? 175 : 210;
   } else {
     gGame.screen = SMODE_PLAYING;
     gGame.vsFrames = 0;
@@ -884,9 +893,11 @@ bool reversi_resume_match(void) {
   gGame.timeFrames[CELL_BLACK] = suspBuf.timeBlack;
   gGame.timeFrames[CELL_WHITE] = suspBuf.timeWhite;
   gGame.hurryPlayed[CELL_BLACK] =
-      (gGame.timeOpt != TIME_NONE && suspBuf.timeBlack <= 30UL * 60UL);
+      (gGame.timeOpt != TIME_NONE &&
+       suspBuf.timeBlack <= hurry_threshold_frames());
   gGame.hurryPlayed[CELL_WHITE] =
-      (gGame.timeOpt != TIME_NONE && suspBuf.timeWhite <= 30UL * 60UL);
+      (gGame.timeOpt != TIME_NONE &&
+       suspBuf.timeWhite <= hurry_threshold_frames());
   for (i = 0; i < BOARD_SIZE; i++) {
     gGame.board[i] = suspBuf.board[i];
     gGame.startBoard[i] = suspBuf.startBoard[i];
@@ -901,7 +912,8 @@ bool reversi_resume_match(void) {
   gGame.winner = CELL_EMPTY;
   gGame.status = reversi_is_human_turn() ? STATUS_YOUR_TURN : STATUS_CPU_THINK;
   gGame.statusFrames = 0;
-  gGame.aiThinkFrames = (!reversi_is_human_turn()) ? 18 : 0;
+  gGame.aiThinkFrames =
+      (!reversi_is_human_turn()) ? (IS_PAL_SYSTEM ? 15 : 18) : 0;
   gGame.rivalMood = MOOD_IDLE;
   gGame.rivalMoodFrames = 0;
   gGame.shakeFrames = 0;
@@ -981,8 +993,9 @@ void reversi_step(void) {
 
   if (gGame.screen == SMODE_REPLAY) {
     if (gGame.replayAuto) {
+      u8 replayStepFrames = IS_PAL_SYSTEM ? 20 : 24;
       gGame.replayTick++;
-      if (gGame.replayTick >= 24) {
+      if (gGame.replayTick >= replayStepFrames) {
         gGame.replayTick = 0;
         if (gGame.replayIndex < gGame.historyLen) {
           reversi_replay_step(1);
@@ -1063,7 +1076,8 @@ void reversi_step(void) {
     u8 cp = gGame.currentPlayer;
     if (gGame.timeFrames[cp] > 0) {
       gGame.timeFrames[cp]--;
-      if (gGame.timeFrames[cp] == 30 * 60 && !gGame.hurryPlayed[cp]) {
+      if (gGame.timeFrames[cp] == hurry_threshold_frames() &&
+          !gGame.hurryPlayed[cp]) {
         gGame.hurryPlayed[cp] = TRUE;
         set_status(STATUS_HURRY, 75);
         audio_play_sfx(SFX_HURRY, 0);

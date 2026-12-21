@@ -119,24 +119,42 @@ typedef struct {
 
 /* Classic tournament openings normalized to D3 */
 static const BookLine OPENING_BOOK[] = {
-    /* Diagonal / Tiger / Rose / Buffalo / Heath */
+    /* Diagonal openings (D3 C3 ...) */
     {6, {P('D', 3), P('C', 3), P('C', 4), P('C', 5), P('B', 4), P('D', 2)}},
     {6, {P('D', 3), P('C', 3), P('C', 4), P('C', 5), P('F', 6), P('E', 3)}},
+    {6, {P('D', 3), P('C', 3), P('C', 4), P('C', 5), P('B', 5), P('D', 2)}},
+    {6, {P('D', 3), P('C', 3), P('C', 4), P('C', 5), P('D', 6), P('F', 4)}},
+    {6, {P('D', 3), P('C', 3), P('C', 4), P('E', 3), P('F', 5), P('C', 5)}},
+    {6, {P('D', 3), P('C', 3), P('C', 4), P('E', 3), P('C', 2), P('B', 3)}},
+    {6, {P('D', 3), P('C', 3), P('C', 4), P('E', 3), P('F', 4), P('C', 5)}},
+    {6, {P('D', 3), P('C', 3), P('E', 6), P('F', 4), P('F', 5), P('E', 3)}},
+    /* Perpendicular openings (D3 C5 ...) */
     {6, {P('D', 3), P('C', 5), P('F', 6), P('F', 5), P('E', 6), P('E', 3)}},
     {6, {P('D', 3), P('C', 5), P('F', 6), P('E', 3), P('C', 3), P('F', 5)}},
     {6, {P('D', 3), P('C', 5), P('D', 6), P('E', 3), P('F', 4), P('C', 3)}},
+    {6, {P('D', 3), P('C', 5), P('D', 6), P('E', 3), P('B', 4), P('C', 3)}},
+    {6, {P('D', 3), P('C', 5), P('E', 6), P('F', 5), P('C', 4), P('C', 3)}},
+    {6, {P('D', 3), P('C', 5), P('F', 6), P('F', 5), P('F', 4), P('E', 3)}},
+    {6, {P('D', 3), P('C', 5), P('F', 6), P('F', 5), P('D', 6), P('E', 3)}},
+    {6, {P('D', 3), P('C', 5), P('E', 6), P('F', 5), P('C', 6), P('E', 3)}},
+    {6, {P('D', 3), P('C', 5), P('D', 6), P('E', 3), P('F', 5), P('C', 3)}},
+    {6, {P('D', 3), P('C', 5), P('C', 6), P('E', 3), P('F', 3), P('F', 4)}},
+    {6, {P('D', 3), P('C', 5), P('B', 6), P('E', 3), P('F', 3), P('C', 3)}},
+    {6, {P('D', 3), P('C', 5), P('F', 6), P('E', 3), P('C', 6), P('F', 5)}},
+    /* Parallel openings (D3 E3 ...) */
     {6, {P('D', 3), P('E', 3), P('F', 4), P('C', 5), P('E', 6), P('F', 5)}},
-    {5, {P('D', 3), P('C', 5), P('E', 6), P('F', 5), P('C', 4), 0}},
-    {5, {P('D', 3), P('C', 3), P('C', 4), P('E', 3), P('F', 5), 0}},
-    {5, {P('D', 3), P('C', 5), P('D', 6), P('E', 3), P('B', 4), 0}},
-    {4, {P('D', 3), P('C', 3), P('E', 6), P('F', 4), 0, 0}}};
+    {6, {P('D', 3), P('E', 3), P('F', 5), P('C', 5), P('C', 4), P('C', 3)}},
+    {6, {P('D', 3), P('E', 3), P('F', 4), P('C', 3), P('F', 5), P('E', 6)}},
+    {6, {P('D', 3), P('E', 3), P('F', 4), P('C', 5), P('D', 6), P('E', 6)}}};
 
-static u8 ai_book_lookup(const u8 *b, u8 player, const u8 *histPos,
-                         u8 histLen) {
+static u8 ai_book_lookup(const u8 *b, u8 player, const u8 *histPos, u8 histLen,
+                         u32 *rngSeed) {
   u8 sym = 0;
   u8 i, k;
   u8 first;
   u8 discs = 0;
+  u8 candidates[16];
+  u8 candCount = 0;
 
   if (histLen == 0 || histLen > 5 || histPos == NULL)
     return 255;
@@ -174,41 +192,124 @@ static u8 ai_book_lookup(const u8 *b, u8 player, const u8 *histPos,
     if (match) {
       u8 reply = denorm_pos(line->seq[histLen], sym);
       if (reversi_get_flips(b, reply, player, NULL) > 0) {
-        return reply;
+        bool dup = FALSE;
+        for (k = 0; k < candCount; k++) {
+          if (candidates[k] == reply) {
+            dup = TRUE;
+            break;
+          }
+        }
+        if (!dup && candCount < 16) {
+          candidates[candCount++] = reply;
+        }
       }
     }
   }
-  return 255;
+  if (candCount == 0)
+    return 255;
+  if (candCount == 1 || rngSeed == NULL)
+    return candidates[0];
+  *rngSeed = (*rngSeed) * 1664525UL + 1013904223UL;
+  return candidates[((*rngSeed) >> 8) % candCount];
 }
 
-static void apply_fast(u8 *b, u8 pos, u8 player) {
-  u8 flips[MAX_FLIPS];
+#define AI_TT_SIZE 512
+#define AI_TT_MASK (AI_TT_SIZE - 1)
+#define TT_EXACT 1
+#define TT_LOWER 2
+#define TT_UPPER 3
+#define AI_INF 30000
+#define ZOB_SIDE 0x9E3779B9UL
+
+typedef struct {
+  u32 key;
+  s16 score;
+  u8 depth;
+  u8 flag;
+  u8 bestMove;
+  u8 gen;
+} AiTtEntry;
+
+static AiTtEntry aiTt[AI_TT_SIZE];
+static u32 zobTable[BOARD_SIZE][3];
+static bool zobReady = FALSE;
+static u8 aiTtGen = 0;
+static u16 aiNodesLeft = 0;
+static bool aiAborted = FALSE;
+
+static void zob_init(void) {
+  u32 s = 0x243F6A88UL;
+  u8 i, c;
+  if (zobReady)
+    return;
+  for (i = 0; i < BOARD_SIZE; i++) {
+    zobTable[i][0] = 0;
+    for (c = 1; c <= 2; c++) {
+      s ^= s << 13;
+      s ^= s >> 17;
+      s ^= s << 5;
+      zobTable[i][c] = s;
+    }
+  }
+  zobReady = TRUE;
+}
+
+static u32 zob_hash_board(const u8 *b, u8 player) {
+  u32 h = (player == CELL_WHITE) ? ZOB_SIDE : 0UL;
+  u8 i;
+  for (i = 0; i < BOARD_SIZE; i++) {
+    u8 v = b[i];
+    if (v == CELL_BLACK || v == CELL_WHITE) {
+      h ^= zobTable[i][v];
+    }
+  }
+  return h;
+}
+
+static u32 make_move_hash(u8 *b, u8 pos, u8 player, u8 *flips, u8 *flipCnt,
+                          u32 hash) {
+  u8 opp = opp_of(player);
   u8 cnt = reversi_get_flips(b, pos, player, flips);
   u8 i;
   b[pos] = player;
-  for (i = 0; i < cnt; i++)
-    b[flips[i]] = player;
+  hash ^= zobTable[pos][player];
+  for (i = 0; i < cnt; i++) {
+    u8 fp = flips[i];
+    b[fp] = player;
+    hash ^= zobTable[fp][opp] ^ zobTable[fp][player];
+  }
+  *flipCnt = cnt;
+  return hash ^ ZOB_SIDE;
 }
 
-static s32 evaluate_board(const u8 *b, u8 rootPlayer, bool endgame,
+static void unmake_move(u8 *b, u8 pos, u8 player, const u8 *flips, u8 flipCnt) {
+  u8 opp = opp_of(player);
+  u8 i;
+  b[pos] = CELL_EMPTY;
+  for (i = 0; i < flipCnt; i++) {
+    b[flips[i]] = opp;
+  }
+}
+
+static s16 evaluate_board(const u8 *b, u8 player, bool endgame,
                           bool shogunBonus, bool fastEval) {
-  u8 opp = opp_of(rootPlayer);
+  u8 opp = opp_of(player);
   s32 score = 0;
   u8 i;
 
   if (endgame) {
     s16 diff = 0;
     for (i = 0; i < BOARD_SIZE; i++) {
-      if (b[i] == rootPlayer)
+      if (b[i] == player)
         diff++;
       else if (b[i] == opp)
         diff--;
     }
-    return (s32)diff * 100;
+    return (s16)(diff * 100);
   }
 
   for (i = 0; i < BOARD_SIZE; i++) {
-    if (b[i] == rootPlayer)
+    if (b[i] == player)
       score += POS_WEIGHTS[i];
     else if (b[i] == opp)
       score -= POS_WEIGHTS[i];
@@ -221,7 +322,7 @@ static s32 evaluate_board(const u8 *b, u8 rootPlayer, bool endgame,
     for (i = 0; i < 4; i++) {
       u8 c = b[corners[i]];
       if (c != CELL_EMPTY) {
-        s32 bonus = (c == rootPlayer) ? 35 : -35;
+        s32 bonus = (c == player) ? 35 : -35;
         if (b[adj[i][0]] == c)
           score += bonus;
         if (b[adj[i][1]] == c)
@@ -231,20 +332,36 @@ static s32 evaluate_board(const u8 *b, u8 rootPlayer, bool endgame,
   }
 
   if (!fastEval) {
-    s16 myMob = (s16)reversi_count_legal(b, rootPlayer, NULL);
+    s16 myMob = (s16)reversi_count_legal(b, player, NULL);
     s16 opMob = (s16)reversi_count_legal(b, opp, NULL);
     score += (s32)(myMob - opMob) * 6;
   }
-  return score;
+
+  if (score > 20000)
+    score = 20000;
+  if (score < -20000)
+    score = -20000;
+  return (s16)score;
 }
 
-static void sort_moves(u8 *moves, u8 count) {
+static void sort_moves(u8 *moves, u8 count, u8 ttMove) {
   u8 i, j;
-  for (i = 1; i < count; i++) {
+  u8 start = 0;
+  if (ttMove < BOARD_SIZE) {
+    for (i = 0; i < count; i++) {
+      if (moves[i] == ttMove) {
+        moves[i] = moves[0];
+        moves[0] = ttMove;
+        start = 1;
+        break;
+      }
+    }
+  }
+  for (i = (u8)(start + 1); i < count; i++) {
     u8 key = moves[i];
     s16 kw = POS_WEIGHTS[key];
     j = i;
-    while (j > 0 && POS_WEIGHTS[moves[j - 1]] < kw) {
+    while (j > start && POS_WEIGHTS[moves[j - 1]] < kw) {
       moves[j] = moves[j - 1];
       j--;
     }
@@ -252,81 +369,139 @@ static void sort_moves(u8 *moves, u8 count) {
   }
 }
 
-static s32 alphabeta(const u8 *b, u8 player, u8 rootPlayer, u8 depth, s32 alpha,
-                     s32 beta, bool endgame, bool shogun, bool fastEval) {
+static s16 negamax(u8 *b, u8 player, u8 depth, s16 alpha, s16 beta,
+                   bool endgame, bool shogun, bool fastEval, u32 hash,
+                   bool canAbort) {
   u8 moves[BOARD_SIZE];
   u8 cnt;
   u8 i;
+  u8 ttMove = 255;
+  s16 alphaOrig = alpha;
+  s16 best = -AI_INF;
+  u8 bestMove = 255;
+  AiTtEntry *entry;
+
+  if (canAbort) {
+    if (aiNodesLeft == 0) {
+      aiAborted = TRUE;
+      return 0;
+    }
+    aiNodesLeft--;
+  }
+
+  entry = &aiTt[hash & AI_TT_MASK];
+  if (entry->gen == aiTtGen && entry->key == hash) {
+    ttMove = entry->bestMove;
+    if (entry->depth >= depth) {
+      if (entry->flag == TT_EXACT)
+        return entry->score;
+      if (entry->flag == TT_LOWER && entry->score > alpha)
+        alpha = entry->score;
+      else if (entry->flag == TT_UPPER && entry->score < beta)
+        beta = entry->score;
+      if (alpha >= beta)
+        return entry->score;
+    }
+  }
 
   if (depth == 0) {
-    return evaluate_board(b, rootPlayer, endgame, shogun, fastEval);
+    return evaluate_board(b, player, endgame, shogun, fastEval);
   }
 
   cnt = reversi_count_legal(b, player, moves);
   if (cnt == 0) {
     u8 opp = opp_of(player);
     if (reversi_count_legal(b, opp, NULL) == 0) {
-      return evaluate_board(b, rootPlayer, TRUE, FALSE, TRUE);
+      return evaluate_board(b, player, TRUE, FALSE, TRUE);
     }
-    return alphabeta(b, opp, rootPlayer, (u8)(depth - 1), alpha, beta, endgame,
-                     shogun, fastEval);
+    return (s16)(-negamax(b, opp, (u8)(depth - 1), (s16)(-beta), (s16)(-alpha),
+                          endgame, shogun, fastEval, hash ^ ZOB_SIDE,
+                          canAbort));
   }
 
-  if (depth >= 2)
-    sort_moves(moves, cnt);
-
-  if (player == rootPlayer) {
-    s32 best = -1000000L;
-    for (i = 0; i < cnt; i++) {
-      u8 nb[BOARD_SIZE];
-      u8 k;
-      s32 val;
-      for (k = 0; k < BOARD_SIZE; k++)
-        nb[k] = b[k];
-      apply_fast(nb, moves[i], player);
-      val = alphabeta(nb, opp_of(player), rootPlayer, (u8)(depth - 1), alpha,
-                      beta, endgame, shogun, fastEval);
-      if (val > best)
-        best = val;
-      if (best > alpha)
-        alpha = best;
-      if (alpha >= beta)
-        break;
-    }
-    return best;
-  } else {
-    s32 best = 1000000L;
-    for (i = 0; i < cnt; i++) {
-      u8 nb[BOARD_SIZE];
-      u8 k;
-      s32 val;
-      for (k = 0; k < BOARD_SIZE; k++)
-        nb[k] = b[k];
-      apply_fast(nb, moves[i], player);
-      val = alphabeta(nb, opp_of(player), rootPlayer, (u8)(depth - 1), alpha,
-                      beta, endgame, shogun, fastEval);
-      if (val < best)
-        best = val;
-      if (best < beta)
-        beta = best;
-      if (alpha >= beta)
-        break;
-    }
-    return best;
+  if (depth >= 2 || ttMove < BOARD_SIZE) {
+    sort_moves(moves, cnt, ttMove);
   }
+
+  for (i = 0; i < cnt; i++) {
+    u8 flips[MAX_FLIPS];
+    u8 flipCnt = 0;
+    u32 nextHash = make_move_hash(b, moves[i], player, flips, &flipCnt, hash);
+    s16 val = (s16)(-negamax(b, opp_of(player), (u8)(depth - 1), (s16)(-beta),
+                             (s16)(-alpha), endgame, shogun, fastEval, nextHash,
+                             canAbort));
+    unmake_move(b, moves[i], player, flips, flipCnt);
+
+    if (aiAborted)
+      return 0;
+
+    if (val > best) {
+      best = val;
+      bestMove = moves[i];
+    }
+    if (best > alpha)
+      alpha = best;
+    if (alpha >= beta)
+      break;
+  }
+
+  entry->key = hash;
+  entry->score = best;
+  entry->depth = depth;
+  entry->bestMove = bestMove;
+  entry->gen = aiTtGen;
+  if (best <= alphaOrig)
+    entry->flag = TT_UPPER;
+  else if (best >= beta)
+    entry->flag = TT_LOWER;
+  else
+    entry->flag = TT_EXACT;
+
+  return best;
+}
+
+static u8 search_root_depth(u8 *work, u8 *moves, u8 cnt, u8 player, u8 depth,
+                            bool endgame, bool shogun, bool fastEval, u32 hash,
+                            bool canAbort, u8 hintMove) {
+  u8 i;
+  s16 bestScore = -AI_INF;
+  u8 bestMove = moves[0];
+
+  sort_moves(moves, cnt, hintMove);
+  bestMove = moves[0];
+
+  for (i = 0; i < cnt; i++) {
+    u8 flips[MAX_FLIPS];
+    u8 flipCnt = 0;
+    u32 nextHash =
+        make_move_hash(work, moves[i], player, flips, &flipCnt, hash);
+    s16 sc = (s16)(-negamax(work, opp_of(player), (u8)(depth - 1), -AI_INF,
+                            (s16)(-bestScore), endgame, shogun, fastEval,
+                            nextHash, canAbort));
+    unmake_move(work, moves[i], player, flips, flipCnt);
+
+    if (aiAborted)
+      return 255;
+
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestMove = moves[i];
+    }
+  }
+  return bestMove;
 }
 
 u8 ai_choose_move(const u8 *b, u8 player, u8 level, const u8 *histPos,
                   u8 histLen, u32 *rngSeed) {
   u8 moves[BOARD_SIZE];
+  u8 work[BOARD_SIZE];
   u8 cnt = reversi_count_legal(b, player, moves);
   u8 empty = 0;
   u8 i;
   u8 bestMove;
   s32 bestScore = -1000000L;
-  u8 depth = 1;
-  bool endgame = FALSE;
   bool shogun = (level >= 5);
+  u32 hash;
 
   if (cnt == 0)
     return 255;
@@ -334,12 +509,13 @@ u8 ai_choose_move(const u8 *b, u8 player, u8 level, const u8 *histPos,
     return moves[0];
 
   if (level >= 3) {
-    u8 book = ai_book_lookup(b, player, histPos, histLen);
+    u8 book = ai_book_lookup(b, player, histPos, histLen, rngSeed);
     if (book < BOARD_SIZE)
       return book;
   }
 
   for (i = 0; i < BOARD_SIZE; i++) {
+    work[i] = b[i];
     if (b[i] == CELL_EMPTY)
       empty++;
   }
@@ -360,33 +536,42 @@ u8 ai_choose_move(const u8 *b, u8 player, u8 level, const u8 *histPos,
     return bestMove;
   }
 
-  if (level == 2)
-    depth = 1;
-  else if (level == 3)
-    depth = 2;
-  else if (level == 4) {
-    depth = (empty <= 8) ? 4 : 3;
-    endgame = (empty <= 8);
-  } else {
-    depth = (empty <= 9) ? 5 : 3;
-    endgame = (empty <= 9);
+  zob_init();
+  aiTtGen++;
+  if (aiTtGen == 0) {
+    u16 t;
+    for (t = 0; t < AI_TT_SIZE; t++)
+      aiTt[t].gen = 0;
+    aiTtGen = 1;
+  }
+  aiAborted = FALSE;
+  hash = zob_hash_board(work, player);
+
+  if (level == 2) {
+    return search_root_depth(work, moves, cnt, player, 1, FALSE, FALSE, FALSE,
+                             hash, FALSE, 255);
+  }
+  if (level == 3) {
+    return search_root_depth(work, moves, cnt, player, 2, FALSE, FALSE, TRUE,
+                             hash, FALSE, 255);
   }
 
-  sort_moves(moves, cnt);
-  bestMove = moves[0];
-  for (i = 0; i < cnt; i++) {
-    u8 nb[BOARD_SIZE];
-    u8 k;
-    s32 sc;
-    for (k = 0; k < BOARD_SIZE; k++)
-      nb[k] = b[k];
-    apply_fast(nb, moves[i], player);
-    sc = alphabeta(nb, opp_of(player), player, (u8)(depth - 1), -1000000L,
-                   1000000L, endgame, shogun, (depth >= 2));
-    if (sc > bestScore) {
-      bestScore = sc;
-      bestMove = moves[i];
+  if ((level == 4 && empty <= 10) || (level >= 5 && empty <= 12)) {
+    u8 d;
+    u8 maxD = empty;
+    bestMove = search_root_depth(work, moves, cnt, player, 3, FALSE, shogun,
+                                 TRUE, hash, FALSE, 255);
+    aiNodesLeft = (level >= 5) ? 3600 : 2400;
+    for (d = 4; d <= maxD; d++) {
+      u8 cand = search_root_depth(work, moves, cnt, player, d, TRUE, FALSE,
+                                  TRUE, hash, TRUE, bestMove);
+      if (aiAborted || cand >= BOARD_SIZE)
+        break;
+      bestMove = cand;
     }
+    return bestMove;
   }
-  return bestMove;
+
+  return search_root_depth(work, moves, cnt, player, 3, FALSE, shogun, TRUE,
+                           hash, FALSE, 255);
 }

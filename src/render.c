@@ -281,7 +281,8 @@ static void format_timer(char *buf, u32 frames) {
   if (gGame.timeOpt == TIME_NONE || gGame.gameMode == GMODE_PUZZLE) {
     sprintf(buf, "--:--");
   } else {
-    u32 totalSec = (frames + 59) / 60;
+    u32 fps = (u32)reversi_fps();
+    u32 totalSec = (frames + fps - 1) / fps;
     u32 min = totalSec / 60;
     u32 sec = totalSec % 60;
     sprintf(buf, "%02lu:%02lu", (unsigned long)min, (unsigned long)sec);
@@ -306,7 +307,7 @@ static void draw_hud(void) {
   format_timer(tbuf, gGame.timeFrames[CELL_BLACK]);
   VDP_setTextPalette((gGame.timeOpt != TIME_NONE &&
                       gGame.gameMode != GMODE_PUZZLE &&
-                      gGame.timeFrames[CELL_BLACK] <= 30 * 60)
+                      gGame.timeFrames[CELL_BLACK] <= 30UL * (u32)reversi_fps())
                          ? PAL2
                          : PAL0);
   VDP_drawTextBGFill(BG_A, tbuf, 31, 5, 7);
@@ -319,7 +320,7 @@ static void draw_hud(void) {
   format_timer(tbuf, gGame.timeFrames[CELL_WHITE]);
   VDP_setTextPalette((gGame.timeOpt != TIME_NONE &&
                       gGame.gameMode != GMODE_PUZZLE &&
-                      gGame.timeFrames[CELL_WHITE] <= 30 * 60)
+                      gGame.timeFrames[CELL_WHITE] <= 30UL * (u32)reversi_fps())
                          ? PAL2
                          : PAL0);
   VDP_drawTextBGFill(BG_A, tbuf, 31, 8, 7);
@@ -936,12 +937,14 @@ static void draw_gallery_screen(void) {
 
 static void draw_jukebox_screen(void) {
   char buf[34];
-  static const char *const BGM_LABELS[5] = {
-      "TITLE LOUNGE (136)", "ZEN BALLAD (94)", "BOSSA JAZZ (115)",
-      "SWING JAZZ (150)", "BLITZ HURRY (214)"};
-  static const char *const SFX_LABELS[6] = {"STONE CLACK",     "FLIP MARIMBA",
-                                            "CORNER BRASS",    "COACH CHIME",
-                                            "VICTORY FANFARE", "INVALID BUZZ"};
+  static const char *const BGM_LABELS[6] = {
+      "TITLE LOUNGE (136)", "ZEN BALLAD (94)",  "BOSSA JAZZ (115)",
+      "SWING JAZZ (150)",   "BLITZ RUSH (214)", "HURRY TENSION"};
+  static const char *const SFX_LABELS[13] = {
+      "CURSOR TICK", "STONE CLACK",     "FLIP MARIMBA",   "CORNER BRASS",
+      "COACH CHIME", "INVALID BUZZ",    "TURN PASS",      "UNDO STEP",
+      "HURRY ALERT", "VICTORY FANFARE", "DEFEAT CADENCE", "MENU SELECT",
+      "CLOVER CHIME"};
   u8 i;
 
   if (menuDirty) {
@@ -950,15 +953,18 @@ static void draw_jukebox_screen(void) {
     VDP_drawTextBG(BG_A, "== SOUND TEST / JUKEBOX ==", 7, 4);
 
     VDP_setTextPalette(PAL0);
-    VDP_drawTextBG(BG_A, "BGM TRACK (L/R):", 6, 7);
+    sprintf(buf, "BGM TRACK (L/R) %u/6:", (unsigned)((jukeboxBgmIdx % 6) + 1));
+    VDP_drawTextBGFill(BG_A, buf, 6, 7, 28);
     VDP_setTextPalette(PAL3);
-    sprintf(buf, "< %-18s >", BGM_LABELS[jukeboxBgmIdx % 5]);
+    sprintf(buf, "< %-18s >", BGM_LABELS[jukeboxBgmIdx % 6]);
     VDP_drawTextBGFill(BG_A, buf, 6, 9, 28);
 
     VDP_setTextPalette(PAL0);
-    VDP_drawTextBG(BG_A, "SFX TEST (U/D):", 6, 12);
+    sprintf(buf,
+            "SFX TEST (U/D) %02u/13:", (unsigned)((jukeboxSfxIdx % 13) + 1));
+    VDP_drawTextBGFill(BG_A, buf, 6, 12, 28);
     VDP_setTextPalette(PAL3);
-    sprintf(buf, "< %-18s >", SFX_LABELS[jukeboxSfxIdx % 6]);
+    sprintf(buf, "< %-18s >", SFX_LABELS[jukeboxSfxIdx % 13]);
     VDP_drawTextBGFill(BG_A, buf, 6, 14, 28);
 
     VDP_setTextPalette(PAL2);

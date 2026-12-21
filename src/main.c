@@ -62,8 +62,9 @@ static void cycle_skin(s8 dir) {
 }
 
 static void handle_splash(u16 just) {
-  if (gGame.splashFrames <= 145 &&
-      (just & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) {
+  u16 skipMask = BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_X | BUTTON_Y |
+                 BUTTON_Z | BUTTON_START;
+  if (gGame.splashFrames <= (IS_PAL_SYSTEM ? 121 : 145) && (just & skipMask)) {
     gGame.screen = SMODE_TITLE;
     audio_set_bgm(BGM_TITLE);
   }
@@ -148,6 +149,15 @@ static void handle_title(u16 just) {
       break;
     }
     render_set_title_cursor(titleRow);
+  } else if (just & BUTTON_X) {
+    toggle_sound();
+    render_set_title_cursor(titleRow);
+  } else if (just & BUTTON_Z) {
+    toggle_hints();
+    render_set_title_cursor(titleRow);
+  } else if (just & BUTTON_MODE) {
+    cycle_theme(1);
+    render_set_title_cursor(titleRow);
   } else if (just & (BUTTON_A | BUTTON_START)) {
     if (gGame.gameMode == GMODE_CONTINUE) {
       if (!reversi_resume_match()) {
@@ -197,7 +207,8 @@ static void handle_playing(u16 curr, u16 just) {
   }
 
   if (gGame.gameMode == GMODE_DEMO) {
-    if (just & (BUTTON_A | BUTTON_B | BUTTON_C)) {
+    if (just &
+        (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_X | BUTTON_Y | BUTTON_Z)) {
       gGame.screen = SMODE_TITLE;
       audio_set_bgm(BGM_TITLE);
       audio_play_sfx(SFX_MENU, 0);
@@ -205,8 +216,23 @@ static void handle_playing(u16 curr, u16 just) {
     return;
   }
 
-  if (just & BUTTON_B) {
+  if (just & (BUTTON_B | BUTTON_Y)) {
     reversi_undo();
+    return;
+  }
+
+  if (just & BUTTON_X) {
+    reversi_request_coach();
+    return;
+  }
+
+  if (just & BUTTON_Z) {
+    toggle_hints();
+    return;
+  }
+
+  if (just & BUTTON_MODE) {
+    cycle_theme(1);
     return;
   }
 
@@ -359,8 +385,9 @@ static void handle_gameover(u16 just) {
 }
 
 static void handle_vs(u16 just) {
-  if (gGame.vsFrames <= 190 &&
-      (just & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) {
+  u16 skipMask = BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_X | BUTTON_Y |
+                 BUTTON_Z | BUTTON_START;
+  if (gGame.vsFrames <= (IS_PAL_SYSTEM ? 158 : 190) && (just & skipMask)) {
     reversi_begin_from_vs();
     audio_play_sfx(SFX_MENU, 0);
   }
@@ -388,23 +415,26 @@ static void handle_gallery(u16 just) {
 }
 
 static void handle_jukebox(u16 just) {
-  static const BgmTrack JB_BGMS[5] = {BGM_TITLE, BGM_GAME_ZEN, BGM_GAME_BOSSA,
-                                      BGM_GAME_SWING, BGM_HURRY};
-  static const SoundEffect JB_SFXS[6] = {SFX_PLACE, SFX_FLIP, SFX_CORNER,
-                                         SFX_COACH, SFX_WIN,  SFX_INVALID};
-  if (just & (BUTTON_LEFT | BUTTON_RIGHT)) {
-    s8 dir = (just & BUTTON_RIGHT) ? 1 : -1;
-    jukeboxBgm = (u8)(((s8)jukeboxBgm + 5 + dir) % 5);
+  static const BgmTrack JB_BGMS[6] = {BGM_TITLE,      BGM_GAME_ZEN,
+                                      BGM_GAME_BOSSA, BGM_GAME_SWING,
+                                      BGM_GAME_BLITZ, BGM_HURRY};
+  static const SoundEffect JB_SFXS[13] = {
+      SFX_CURSOR,  SFX_PLACE, SFX_FLIP,  SFX_CORNER, SFX_COACH,
+      SFX_INVALID, SFX_PASS,  SFX_UNDO,  SFX_HURRY,  SFX_WIN,
+      SFX_LOSE,    SFX_MENU,  SFX_SPLASH};
+  if (just & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_X | BUTTON_Y)) {
+    s8 dir = (just & (BUTTON_RIGHT | BUTTON_X)) ? 1 : -1;
+    jukeboxBgm = (u8)(((s8)jukeboxBgm + 6 + dir) % 6);
     render_set_jukebox_state(jukeboxBgm, jukeboxSfx);
     audio_set_bgm(JB_BGMS[jukeboxBgm]);
   } else if (just & (BUTTON_UP | BUTTON_DOWN)) {
     s8 dir = (just & BUTTON_DOWN) ? 1 : -1;
-    jukeboxSfx = (u8)(((s8)jukeboxSfx + 6 + dir) % 6);
+    jukeboxSfx = (u8)(((s8)jukeboxSfx + 13 + dir) % 13);
     render_set_jukebox_state(jukeboxBgm, jukeboxSfx);
     audio_play_sfx(SFX_CURSOR, 0);
   } else if (just & BUTTON_A) {
     audio_play_sfx(JB_SFXS[jukeboxSfx], 3);
-  } else if (just & BUTTON_C) {
+  } else if (just & (BUTTON_C | BUTTON_Z)) {
     audio_set_bgm(BGM_NONE);
   } else if (just & (BUTTON_B | BUTTON_START)) {
     gGame.screen = SMODE_TITLE;
@@ -422,6 +452,22 @@ static void handle_replay(u16 just) {
     gGame.replayAuto = FALSE;
     reversi_replay_step(1);
     audio_play_sfx(SFX_PLACE, 0);
+  } else if (just & BUTTON_Y) {
+    gGame.replayAuto = FALSE;
+    reversi_replay_step(-5);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & BUTTON_C) {
+    gGame.replayAuto = FALSE;
+    reversi_replay_step(5);
+    audio_play_sfx(SFX_PLACE, 0);
+  } else if (just & BUTTON_X) {
+    gGame.replayAuto = FALSE;
+    reversi_replay_step((s8)(-((s16)gGame.replayIndex)));
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & BUTTON_Z) {
+    gGame.replayAuto = FALSE;
+    reversi_replay_step((s8)(gGame.historyLen - gGame.replayIndex));
+    audio_play_sfx(SFX_CURSOR, 0);
   } else if (just & BUTTON_A) {
     gGame.replayAuto = !gGame.replayAuto;
     audio_play_sfx(SFX_MENU, 0);

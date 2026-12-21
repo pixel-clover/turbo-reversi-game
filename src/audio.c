@@ -439,6 +439,68 @@ static const u8 BGM_SWING_VIB[64] = {
     NOTE_REST, N(5, SEMI_D)};
 
 /*
+ * 64-step BGM_GAME_BLITZ (~214 BPM): Energetic arcade fusion (Em7 -> Cmaj7 ->
+ * D6 -> B7)
+ */
+static const u8 BGM_BLITZ_MEL[64] = {
+    N(5, SEMI_E),  NOTE_REST,     N(5, SEMI_G),  N(5, SEMI_FS), N(5, SEMI_E),
+    NOTE_REST,     N(4, SEMI_B),  N(5, SEMI_D),  N(5, SEMI_E),  N(5, SEMI_G),
+    N(5, SEMI_B),  NOTE_REST,     N(5, SEMI_A),  N(5, SEMI_G),  N(5, SEMI_FS),
+    N(5, SEMI_D),  N(5, SEMI_C),  NOTE_REST,     N(5, SEMI_E),  N(5, SEMI_G),
+    N(5, SEMI_B),  NOTE_REST,     N(5, SEMI_A),  N(5, SEMI_G),  N(5, SEMI_E),
+    NOTE_REST,     N(5, SEMI_C),  N(5, SEMI_D),  N(5, SEMI_E),  N(5, SEMI_G),
+    N(5, SEMI_FS), N(5, SEMI_E),  N(5, SEMI_D),  NOTE_REST,     N(5, SEMI_FS),
+    N(5, SEMI_A),  N(5, SEMI_B),  NOTE_REST,     N(5, SEMI_A),  N(5, SEMI_FS),
+    N(5, SEMI_D),  N(5, SEMI_FS), N(5, SEMI_A),  NOTE_REST,     N(6, SEMI_D),
+    N(5, SEMI_B),  N(5, SEMI_A),  N(5, SEMI_FS), N(5, SEMI_DS), NOTE_REST,
+    N(5, SEMI_FS), N(5, SEMI_A),  N(5, SEMI_B),  NOTE_REST,     N(5, SEMI_A),
+    N(5, SEMI_FS), N(5, SEMI_G),  N(5, SEMI_FS), N(5, SEMI_E),  N(5, SEMI_DS),
+    N(4, SEMI_B),  N(5, SEMI_DS), N(5, SEMI_FS), NOTE_REST};
+
+static const u8 BGM_BLITZ_PAD[64] = {
+    N(3, SEMI_E), NOTE_REST, NOTE_REST,     NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, N(3, SEMI_G),  NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,     NOTE_REST, N(3, SEMI_C),  NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,     NOTE_REST, NOTE_REST,     NOTE_REST,
+    N(3, SEMI_E), NOTE_REST, NOTE_REST,     NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, N(3, SEMI_D),  NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,     NOTE_REST, N(3, SEMI_FS), NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,     NOTE_REST, NOTE_REST,     NOTE_REST,
+    N(3, SEMI_B), NOTE_REST, NOTE_REST,     NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, N(3, SEMI_DS), NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,     NOTE_REST};
+
+static const u8 BGM_BLITZ_BAS[64] = {
+    N(2, SEMI_E),  N(2, SEMI_E),  N(3, SEMI_E),  N(2, SEMI_E),  N(2, SEMI_E),
+    N(3, SEMI_E),  N(2, SEMI_G),  N(2, SEMI_B),  N(2, SEMI_E),  N(2, SEMI_E),
+    N(3, SEMI_E),  N(2, SEMI_E),  N(2, SEMI_D),  N(2, SEMI_E),  N(2, SEMI_G),
+    N(2, SEMI_B),  N(2, SEMI_C),  N(2, SEMI_C),  N(3, SEMI_C),  N(2, SEMI_C),
+    N(2, SEMI_C),  N(3, SEMI_C),  N(2, SEMI_E),  N(2, SEMI_G),  N(2, SEMI_C),
+    N(2, SEMI_C),  N(3, SEMI_C),  N(2, SEMI_C),  N(2, SEMI_G),  N(2, SEMI_E),
+    N(2, SEMI_D),  N(2, SEMI_C),  N(2, SEMI_D),  N(2, SEMI_D),  N(3, SEMI_D),
+    N(2, SEMI_D),  N(2, SEMI_D),  N(3, SEMI_D),  N(2, SEMI_FS), N(2, SEMI_A),
+    N(2, SEMI_D),  N(2, SEMI_D),  N(3, SEMI_D),  N(2, SEMI_D),  N(2, SEMI_A),
+    N(2, SEMI_FS), N(2, SEMI_E),  N(2, SEMI_D),  N(2, SEMI_B),  N(2, SEMI_B),
+    N(3, SEMI_B),  N(2, SEMI_B),  N(2, SEMI_B),  N(3, SEMI_B),  N(2, SEMI_DS),
+    N(2, SEMI_FS), N(2, SEMI_B),  N(2, SEMI_A),  N(2, SEMI_G),  N(2, SEMI_FS),
+    N(2, SEMI_E),  N(2, SEMI_DS), N(2, SEMI_CS), N(2, SEMI_B)};
+
+static const u8 BGM_BLITZ_VIB[64] = {
+    N(5, SEMI_B),  NOTE_REST,     N(5, SEMI_E),  NOTE_REST,     N(5, SEMI_G),
+    NOTE_REST,     N(5, SEMI_B),  NOTE_REST,     N(6, SEMI_E),  NOTE_REST,
+    N(5, SEMI_B),  NOTE_REST,     N(5, SEMI_G),  NOTE_REST,     N(5, SEMI_D),
+    NOTE_REST,     N(5, SEMI_G),  NOTE_REST,     N(5, SEMI_C),  NOTE_REST,
+    N(5, SEMI_E),  NOTE_REST,     N(5, SEMI_G),  NOTE_REST,     N(5, SEMI_B),
+    NOTE_REST,     N(5, SEMI_G),  NOTE_REST,     N(5, SEMI_E),  NOTE_REST,
+    N(5, SEMI_C),  NOTE_REST,     N(5, SEMI_A),  NOTE_REST,     N(5, SEMI_D),
+    NOTE_REST,     N(5, SEMI_FS), NOTE_REST,     N(5, SEMI_A),  NOTE_REST,
+    N(5, SEMI_B),  NOTE_REST,     N(5, SEMI_A),  NOTE_REST,     N(5, SEMI_FS),
+    NOTE_REST,     N(5, SEMI_D),  NOTE_REST,     N(5, SEMI_FS), NOTE_REST,
+    N(4, SEMI_B),  NOTE_REST,     N(5, SEMI_DS), NOTE_REST,     N(5, SEMI_FS),
+    NOTE_REST,     N(5, SEMI_A),  NOTE_REST,     N(5, SEMI_FS), NOTE_REST,
+    N(5, SEMI_DS), NOTE_REST,     N(4, SEMI_B),  NOTE_REST};
+
+/*
  * 32-step BGM_HURRY: Syncopated minor endgame tension (Am -> F -> Dm -> E7)
  */
 static const u8 BGM_HURRY_MEL[32] = {
@@ -477,6 +539,7 @@ static bool audio_enabled = TRUE;
 static BgmTrack current_bgm = BGM_NONE;
 static u16 bgm_tick = 0;
 static u8 bgm_step = 0;
+static bool bgm_step_ready = TRUE;
 
 static SoundEffect sfx_active = SFX_CURSOR;
 static bool sfx_pending = FALSE;
@@ -583,6 +646,7 @@ void audio_init(void) {
 
   bgm_tick = 0;
   bgm_step = 0;
+  bgm_step_ready = TRUE;
   sfx_timer = 0;
   sfx_pending = FALSE;
 }
@@ -603,6 +667,7 @@ void audio_set_bgm(BgmTrack track) {
   current_bgm = track;
   bgm_tick = 0;
   bgm_step = 0;
+  bgm_step_ready = TRUE;
   bus = z80_acquire();
   fm_note_off(0, 0);
   fm_note_off(0, 1);
@@ -722,6 +787,19 @@ static void step_bgm_locked(void) {
     if (mod8 == 0 || mod8 == 5) {
       trigger_fm_perc(0, &PATCH_KICK, N(2, SEMI_C));
     } else if (mod8 == 2 || mod8 == 6) {
+      trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_E));
+    }
+    if ((step & 1) == 1 && psg_ch3_timer == 0) {
+      psg_play_noise(12, 2);
+    }
+  } else if (current_bgm == BGM_GAME_BLITZ) {
+    mel = BGM_BLITZ_MEL[step];
+    pad = BGM_BLITZ_PAD[step];
+    bas = BGM_BLITZ_BAS[step];
+    vib = BGM_BLITZ_VIB[step];
+    if ((step & 3) == 0) {
+      trigger_fm_perc(0, &PATCH_KICK, N(2, SEMI_E));
+    } else if ((step & 3) == 2) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_E));
     }
     if ((step & 1) == 1 && psg_ch3_timer == 0) {
@@ -934,6 +1012,8 @@ void audio_update(void) {
   bus = z80_acquire();
 
   if (current_bgm != BGM_NONE) {
+    u16 step_budget;
+    u16 tick_inc = IS_PAL_SYSTEM ? 6 : 5;
     switch (current_bgm) {
     case BGM_TITLE:
       step_len = 11;
@@ -951,18 +1031,25 @@ void audio_update(void) {
       step_len = 10;
       loop_len = 64;
       break;
+    case BGM_GAME_BLITZ:
+      step_len = 7;
+      loop_len = 64;
+      break;
     default:
       step_len = 7;
       loop_len = 32;
       break;
     }
-    if (bgm_tick == 0) {
+    if (bgm_step_ready) {
       step_bgm_locked();
+      bgm_step_ready = FALSE;
     }
-    bgm_tick++;
-    if (bgm_tick >= step_len) {
-      bgm_tick = 0;
+    step_budget = (u16)(step_len * 5);
+    bgm_tick += tick_inc;
+    if (bgm_tick >= step_budget) {
+      bgm_tick -= step_budget;
       bgm_step = (u8)((bgm_step + 1) % loop_len);
+      bgm_step_ready = TRUE;
     }
   }
 

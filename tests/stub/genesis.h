@@ -19,4 +19,7 @@ typedef uint8_t bool;
 #define FALSE 0
 #endif
 
+extern bool testIsPal;
+#define IS_PAL_SYSTEM (testIsPal)
+
 #endif /* GENESIS_H */
