@@ -900,8 +900,6 @@ static void draw_splash_screen(void) {
   }
   VDP_setTextPalette(PAL0);
   VDP_drawTextBG(BG_A, "A PIXEL CLOVER GAME", 10, 19);
-  VDP_drawTextBG(BG_A, GAME_VERSION_TAG,
-                 (u16)(20 - (strlen(GAME_VERSION_TAG) >> 1)), 21);
 }
 
 static void draw_vs_screen(void) {
