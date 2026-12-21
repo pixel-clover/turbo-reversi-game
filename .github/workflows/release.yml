@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   call_tests:
@@ -25,28 +24,30 @@ jobs:
 
     permissions:
       contents: write
-      id-token: write
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           lfs: true
 
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
+        uses: cachix/install-nix-action@v32
 
-      - name: Set up Magic Nix Cache
-        uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Cache Nix store
+        uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
 
       - name: Build ROM
         run: nix develop path:. --command make all
 
       - name: Package release artifacts
         run: |
-          test -f out/turbo-reversi.md
-          (cd out && sha256sum turbo-reversi.md > turbo-reversi.md.sha256)
-          zip -j out/turbo-reversi.zip out/turbo-reversi.md LICENSE README.md tools/pixelfx_src/NOTICE.md
+          test -f out/turbo-reversi.smd
+          (cd out && sha256sum turbo-reversi.smd > turbo-reversi.smd.sha256)
+          zip -j out/turbo-reversi.zip out/turbo-reversi.smd LICENSE LICENSE-ASSETS.md README.md assets/pixelfx/NOTICE.md
 
       - name: Publish GitHub Release
         env:
@@ -56,11 +57,11 @@ jobs:
             gh release create "${{ github.ref_name }}" \
               --title "Release ${{ github.ref_name }}" \
               --generate-notes \
-              out/turbo-reversi.md out/turbo-reversi.md.sha256 out/turbo-reversi.zip
+              out/turbo-reversi.smd out/turbo-reversi.smd.sha256 out/turbo-reversi.zip
           else
             TAG="manual-${{ github.run_id }}"
             gh release create "$TAG" \
               --title "Draft Release $TAG" \
               --draft --prerelease --generate-notes \
-              out/turbo-reversi.md out/turbo-reversi.md.sha256 out/turbo-reversi.zip
+              out/turbo-reversi.smd out/turbo-reversi.smd.sha256 out/turbo-reversi.zip
           fi

@@ -48,6 +48,7 @@
             libpulseaudio
             libxkbcommon
             wayland
+            libdecor
             libglvnd
             vulkan-loader
             libx11
@@ -155,16 +156,16 @@
               export LIBRETRO_CORE="${pkgs.libretro.genesis-plus-gx}/lib/retroarch/cores/genesis_plus_gx_libretro${pkgs.stdenv.hostPlatform.extensions.sharedLibrary}"
             ''
             + ''
-              echo "Turbo Reversi dev shell"
-              echo "Common commands (Docker is required on the host for 'make rom'):"
-              echo "  make all             # regenerate assets and build ROM"
-              echo "  make assets          # regenerate 4bpp indexed assets"
-              echo "  make rom             # compile ROM with Dockerized SGDK"
-              echo "  make test            # build ROM and run headless verification"
-              echo "  make lint            # run linters on C and Python files"
-              echo "  make play            # launch ROM in BlastEm (or \$EMU)"
-              echo "  make play-retroarch  # launch ROM in RetroArch"
-              echo "  make clean           # remove out/ and generated files"
+              echo "Turbo Reversi's development shell"
+              echo "Common commands (Docker is needed on the host machine for 'make rom'):"
+              echo "  make all             # Regenerate game assets and build ROM"
+              echo "  make assets          # Regenerate game assets"
+              echo "  make rom             # Compile ROM (with Dockerized SGDK)"
+              echo "  make test            # Build ROM and run headless verification"
+              echo "  make lint            # Run linters on C and Python files"
+              echo "  make play            # Launch ROM in BlastEm (or \$EMU)"
+              echo "  make play-retroarch  # Launch ROM in RetroArch"
+              echo "  make clean           # Remove out/ directory and generated files"
             '';
         in
         {
@@ -178,7 +179,7 @@
             packages = basePackages ++ [ sandopolisWrapped ];
             shellHook = baseShellHook + ''
               export EMU=sandopolis
-              echo "  EMU=sandopolis       # Sandopolis emulator enabled for make play"
+              echo "  EMU=sandopolis       # Enable Sandopolis emulator (for 'make play')"
             '';
           };
         }

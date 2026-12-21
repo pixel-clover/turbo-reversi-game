@@ -895,7 +895,7 @@ def build_sprites() -> None:
 
 def quantize_fx_strip(src_name: str, dst_name: str, alpha_thresh: int = 72) -> None:
     """Quantize an RGBA pixelfx sprite strip into PAL2 luminous VFX indices [8, 9, 10, 11, 14, 15]."""
-    im = Image.open(ROOT / "tools" / "pixelfx_src" / src_name).convert("RGBA")
+    im = Image.open(ROOT / "assets" / "pixelfx" / src_name).convert("RGBA")
     w, h = im.size
     out = make_indexed(w, h, PAL2)
     src = im.load()
@@ -1071,7 +1071,7 @@ def quantize_portrait(
 
 def build_splash_clover() -> None:
     """Build 96x96 (12x12 tiles) Pixel Clover boot splash with 5 diagonal shimmer zones."""
-    src = Image.open(ROOT / "tools" / "pixel_clover_src.png").convert("RGBA")
+    src = Image.open(ROOT / "assets" / "pixel_clover.png").convert("RGBA")
     px = src.load()
     w, h = src.size
 
@@ -1131,7 +1131,7 @@ def build_splash_clover() -> None:
 
 
 def build_portraits() -> None:
-    src_dir = ROOT / "tools" / "portraits_src"
+    src_dir = ROOT / "assets" / "portraits"
     names = ["nyx", "lilith", "morgana", "reina", "donham"]
     # PAL3 fixed tail indices 13..15 so HUD gold text stays intact
     hud_tail = [(0, 0, 0), (219, 146, 0), (255, 219, 73)]

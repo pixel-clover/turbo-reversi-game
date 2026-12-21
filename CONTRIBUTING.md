@@ -24,23 +24,21 @@ would like to work on or if it has already been resolved.
 - Write a clear description of the changes you made and the reasons behind them.
 
 > [!IMPORTANT]
-> It's assumed that by submitting a pull request, you agree to license your contributions under the project's license.
+> It's assumed that by submitting a pull request, you agree to license your contributions under the project's licenses.
 
 ### Development Workflow
 
 > [!IMPORTANT]
 > If you're using an AI-assisted coding tool like Claude Code or Codex, make sure the AI follows the instructions in the [AGENTS.md](AGENTS.md) file.
 
-#### Prerequisites
+#### Development Environment
 
-Install GNU Make on your system if it's not already installed.
+For development, you need to have Git, Docker, and [Nix](https://nixos.org/download/) (with flakes enabled) installed on your machine.
 
-```shell
-## For Debian-based systems like Debian, Ubuntu, etc.
-sudo apt-get install make
-```
-
-- Use the `make install-deps` command to install the development dependencies.
+| Command                         | Environment                                                                                    |
+|---------------------------------|------------------------------------------------------------------------------------------------|
+| `nix develop path:.`            | Default development shell (with all the dependencies).                                         |
+| `nix develop path:.#sandopolis` | Default shell plus the Sandopolis emulator (with `EMU=sandopolis` configured for `make play`). |
 
 #### Code Style
 

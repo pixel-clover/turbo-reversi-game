@@ -1,7 +1,7 @@
 .PHONY: help all assets rom test lint format play play-retroarch clean setup-hooks test-hooks
 
 SGDK_IMAGE ?= ghcr.io/stephane-d/sgdk:latest
-ROM_OUT := out/turbo-reversi.md
+ROM_OUT := out/turbo-reversi.smd
 EMU ?= blastem
 LIBRETRO_CORE ?= $(firstword $(wildcard \
 	/usr/lib/libretro/genesis_plus_gx_libretro.so \
@@ -17,7 +17,7 @@ help: ## Show the help messages for all targets
 all: assets rom ## Regenerate assets and build the Genesis ROM
 
 assets: ## Regenerate game assets
-	@python3 tools/prepare_assets.py
+	@python3 scripts/prepare_assets.py
 
 rom: ## Compile the Genesis ROM (with Dockerized SGDK)
 	@docker run --rm --user $$(id -u):$$(id -g) -e HOME=/tmp -v "$$(pwd):/src" -w /src $(SGDK_IMAGE)
@@ -27,7 +27,7 @@ test: all ## Build the ROM and run headless verification
 	@LIBRETRO_CORE="$(LIBRETRO_CORE)" python3 scripts/verify_genesis.py
 
 lint: ## Run linter checks
-	@ruff check --isolated --select E4,E7,E9,F tools scripts
+	@ruff check --isolated --select E4,E7,E9,F scripts
 	@clang-format --dry-run --Werror $(C_SOURCES)
 	@cppcheck --enable=warning,performance,portability --error-exitcode=1 \
 		--suppress=missingIncludeSystem --suppress=missingInclude --inline-suppr \

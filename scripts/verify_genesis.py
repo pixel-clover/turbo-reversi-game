@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-ROM_PATH = ROOT / "out" / "turbo-reversi.md"
+ROM_PATH = ROOT / "out" / "turbo-reversi.smd"
 OUT_DIR = ROOT / "out" / "verify"
 
 
