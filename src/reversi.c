@@ -1,5 +1,4 @@
 #include "reversi.h"
-#include "ai.h"
 #include "audio.h"
 #include "puzzles.h"
 #include "save.h"

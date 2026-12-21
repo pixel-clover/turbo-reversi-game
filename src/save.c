@@ -31,7 +31,7 @@ static void save_set_defaults(void) {
   }
   saveData.soundEnabled = 1;
   saveData.hintsEnabled = 1;
-  saveData.themeIndex = 0;
+  saveData.themeIndex = DEFAULT_THEME_INDEX;
   saveData.bgmIndex = 1;
   saveData.tourneyCleared = 0;
   saveData.puzzlesClearedMask = 0;
@@ -158,7 +158,7 @@ void save_load(void) {
     saveData.hintsEnabled = SRAM_readByte(off++) ? 1 : 0;
     saveData.themeIndex = SRAM_readByte(off++);
     if (saveData.themeIndex >= NUM_THEMES)
-      saveData.themeIndex = 0;
+      saveData.themeIndex = DEFAULT_THEME_INDEX;
     saveData.bgmIndex = SRAM_readByte(off++);
     if (saveData.bgmIndex >= NUM_GAME_BGMS)
       saveData.bgmIndex = 1;

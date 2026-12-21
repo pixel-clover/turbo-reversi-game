@@ -4,6 +4,7 @@
 #include "genesis.h"
 
 #define NUM_THEMES 4
+#define DEFAULT_THEME_INDEX 3
 #define NUM_DISC_SKINS 4
 
 typedef struct {

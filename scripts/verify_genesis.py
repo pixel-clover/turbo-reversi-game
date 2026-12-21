@@ -7,6 +7,7 @@ import ctypes
 import os
 import sys
 from pathlib import Path
+
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,13 +29,14 @@ def resolve_core_path() -> Path | None:
             return candidate
     return None
 
+
 RETRO_DEVICE_JOYPAD = 1
 RETRO_JOYPAD_GEN_B = 0  # Libretro B -> Genesis B
 RETRO_JOYPAD_GEN_A = 1  # Libretro Y -> Genesis A
 RETRO_JOYPAD_START = 3  # Genesis Start
-RETRO_JOYPAD_UP = 4     # Genesis Up
-RETRO_JOYPAD_DOWN = 5   # Genesis Down
-RETRO_JOYPAD_LEFT = 6   # Genesis Left
+RETRO_JOYPAD_UP = 4  # Genesis Up
+RETRO_JOYPAD_DOWN = 5  # Genesis Down
+RETRO_JOYPAD_LEFT = 6  # Genesis Left
 RETRO_JOYPAD_RIGHT = 7  # Genesis Right
 RETRO_JOYPAD_GEN_C = 8  # Libretro A -> Genesis C
 
@@ -78,11 +80,14 @@ def main() -> int:
     lib = ctypes.CDLL(str(core_path))
 
     ENV_CB = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_uint, ctypes.c_void_p)
-    VIDEO_CB = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_size_t)
+    VIDEO_CB = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint,
+                                ctypes.c_size_t)
     AUDIO_SAMPLE_CB = ctypes.CFUNCTYPE(None, ctypes.c_int16, ctypes.c_int16)
-    AUDIO_BATCH_CB = ctypes.CFUNCTYPE(ctypes.c_size_t, ctypes.POINTER(ctypes.c_int16), ctypes.c_size_t)
+    AUDIO_BATCH_CB = ctypes.CFUNCTYPE(ctypes.c_size_t, ctypes.POINTER(ctypes.c_int16),
+                                      ctypes.c_size_t)
     INPUT_POLL_CB = ctypes.CFUNCTYPE(None)
-    INPUT_STATE_CB = ctypes.CFUNCTYPE(ctypes.c_int16, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint)
+    INPUT_STATE_CB = ctypes.CFUNCTYPE(ctypes.c_int16, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint,
+                                      ctypes.c_uint)
 
     state = {
         "pixfmt": RETRO_PIXEL_0RGB1555,
@@ -241,12 +246,12 @@ def main() -> int:
     f_title = save_snap("01_title.png")
     assert f_title != f_splash, "Did not transition from Splash to Title!"
 
-    # 2. Start match -> VS splash (112x112 Lilith portrait), then enter Board on Theme 0: PEACOCK
+    # 2. Start match -> VS splash (112x112 Lilith portrait), then enter Board on Theme 3: VERMILION
     tap(RETRO_JOYPAD_START, wait=55)
     f_vs = save_snap("01b_vs_screen.png")
     assert f_vs != f_title, "Did not transition from Title to VS Screen!"
     tap(RETRO_JOYPAD_START, wait=40)
-    f_board = save_snap("02_theme_peacock.png")
+    f_board = save_snap("02_theme_vermilion.png")
     assert f_board != f_vs, "Did not transition from VS Screen to Board!"
 
     # 3. Coach Hint (Gen C) -> capture sparkle + COACH!
@@ -270,34 +275,34 @@ def main() -> int:
     save_snap("04b_pause_bgm.png")
     tap(RETRO_JOYPAD_START, wait=8)
 
-    # 5. Pause -> switch Theme to KYOTO ZEN (Wada #243), resume & capture
+    # 5. Pause -> switch Theme to PEACOCK (Wada #286), resume & capture
     tap(RETRO_JOYPAD_START, wait=4)
     tap(RETRO_JOYPAD_DOWN, wait=3)
     tap(RETRO_JOYPAD_DOWN, wait=3)
     tap(RETRO_JOYPAD_DOWN, wait=3)
     tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_START, wait=6)
-    f_kyoto = save_snap("05_theme_kyoto.png")
+    f_peacock = save_snap("05_theme_peacock.png")
 
-    # 6. Pause -> switch Theme to MIDNIGHT (Wada #344), resume & capture
+    # 6. Pause -> switch Theme to KYOTO ZEN (Wada #243), resume & capture
     tap(RETRO_JOYPAD_START, wait=4)
     tap(RETRO_JOYPAD_DOWN, wait=3)
     tap(RETRO_JOYPAD_DOWN, wait=3)
     tap(RETRO_JOYPAD_DOWN, wait=3)
     tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_START, wait=6)
-    f_midnight = save_snap("06_theme_midnight.png")
+    f_kyoto = save_snap("06_theme_kyoto.png")
+    assert f_kyoto != f_peacock, "Kyoto Zen theme did not apply!"
+
+    # 7. Pause -> switch Theme to MIDNIGHT (Wada #344), resume & capture
+    tap(RETRO_JOYPAD_START, wait=4)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_RIGHT, wait=4)
+    tap(RETRO_JOYPAD_START, wait=6)
+    f_midnight = save_snap("07_theme_midnight.png")
     assert f_midnight != f_kyoto, "Midnight theme did not apply!"
-
-    # 7. Pause -> switch Theme to VERMILION (Wada #340), resume & capture
-    tap(RETRO_JOYPAD_START, wait=4)
-    tap(RETRO_JOYPAD_DOWN, wait=3)
-    tap(RETRO_JOYPAD_DOWN, wait=3)
-    tap(RETRO_JOYPAD_DOWN, wait=3)
-    tap(RETRO_JOYPAD_RIGHT, wait=4)
-    tap(RETRO_JOYPAD_START, wait=6)
-    f_vermilion = save_snap("07_theme_vermilion.png")
-    assert f_vermilion != f_midnight, "Vermilion theme did not apply!"
 
     # 8. Return to Title (Start -> Up x1 -> Gen A), switch Mode to PUZZLES (Right x2), start Puzzle 0
     tap(RETRO_JOYPAD_START, wait=6)
@@ -394,7 +399,8 @@ def main() -> int:
 
     assert state["audio_nonzero"] > 0, "No non-zero YM2612/PSG audio received from libretro core!"
     assert state["audio_peak"] > 500, f"Audio peak too low: {state['audio_peak']}"
-    assert len(state["audio_unique"]) > 100, f"Audio sample diversity too low: {len(state['audio_unique'])}"
+    assert len(state[
+                   "audio_unique"]) > 100, f"Audio sample diversity too low: {len(state['audio_unique'])}"
 
     lib.retro_unload_game()
     lib.retro_deinit()

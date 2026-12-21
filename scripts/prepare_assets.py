@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,7 +85,8 @@ FONT_GLYPHS: dict[int, list[str]] = {
     100: [".....##", ".....##", ".######", "##...##", "##...##", "##...##", ".######"],  # 'd'
     101: [".......", ".......", ".#####.", "##...##", "#######", "##.....", ".#####."],  # 'e'
     102: ["...###.", "..##...", ".#####.", "..##...", "..##...", "..##...", "..##..."],  # 'f'
-    103: [".......", ".......", ".######", "##...##", "##...##", ".######", ".....##", ".#####."],  # 'g'
+    103: [".......", ".......", ".######", "##...##", "##...##", ".######", ".....##", ".#####."],
+    # 'g'
     104: ["##.....", "##.....", "######.", "##...##", "##...##", "##...##", "##...##"],  # 'h'
     105: ["..##...", ".......", ".###...", "..##...", "..##...", "..##...", ".####.."],  # 'i'
     106: ["...##..", ".......", "..###..", "...##..", "...##..", "##.##..", ".###..."],  # 'j'
@@ -93,8 +95,10 @@ FONT_GLYPHS: dict[int, list[str]] = {
     109: [".......", ".......", "######.", "##.#.##", "##.#.##", "##.#.##", "##...##"],  # 'm'
     110: [".......", ".......", "######.", "##...##", "##...##", "##...##", "##...##"],  # 'n'
     111: [".......", ".......", ".#####.", "##...##", "##...##", "##...##", ".#####."],  # 'o'
-    112: [".......", ".......", "######.", "##...##", "##...##", "######.", "##.....", "##....."],  # 'p'
-    113: [".......", ".......", ".######", "##...##", "##...##", ".######", ".....##", ".....##"],  # 'q'
+    112: [".......", ".......", "######.", "##...##", "##...##", "######.", "##.....", "##....."],
+    # 'p'
+    113: [".......", ".......", ".######", "##...##", "##...##", ".######", ".....##", ".....##"],
+    # 'q'
     114: [".......", ".......", "##.###.", "###..##", "##.....", "##.....", "##....."],  # 'r'
     115: [".......", ".......", ".#####.", "##.....", ".#####.", ".....##", "######."],  # 's'
     116: ["..##...", "..##...", ".#####.", "..##...", "..##...", "..##.#.", "...##.."],  # 't'
@@ -124,7 +128,8 @@ def make_indexed(w: int, h: int, palette_rgb: list[tuple[int, int, int]]) -> Ima
     return out
 
 
-def to_indexed_exact(img: Image.Image, palette_rgb: list[tuple[int, int, int]], transparent_zero: bool = True) -> Image.Image:
+def to_indexed_exact(img: Image.Image, palette_rgb: list[tuple[int, int, int]],
+                     transparent_zero: bool = True) -> Image.Image:
     rgba = img.convert("RGBA")
     w, h = rgba.size
     out = make_indexed(w, h, palette_rgb)
@@ -151,80 +156,80 @@ def to_indexed_exact(img: Image.Image, palette_rgb: list[tuple[int, int, int]], 
 
 # Exact 9-bit Mega Drive colors for Theme 0 (PEACOCK — Sanzo Wada #286)
 PAL0 = [
-    (36, 0, 36),     # 0: deep plum-indigo shadow
-    (36, 36, 73),    # 1: deep Violet Blue
-    (73, 73, 109),   # 2: Violet Blue damask
-    (36, 36, 36),    # 3: dark recessed HUD slate
-    (73, 36, 0),     # 4: Burnt Sienna dark
-    (182, 73, 36),   # 5: Burnt Sienna mid
+    (36, 0, 36),  # 0: deep plum-indigo shadow
+    (36, 36, 73),  # 1: deep Violet Blue
+    (73, 73, 109),  # 2: Violet Blue damask
+    (36, 36, 36),  # 3: dark recessed HUD slate
+    (73, 36, 0),  # 4: Burnt Sienna dark
+    (182, 73, 36),  # 5: Burnt Sienna mid
     (219, 109, 36),  # 6: Burnt Sienna highlight
-    (0, 73, 73),     # 7: Peacock Blue dark
-    (0, 109, 109),   # 8: Peacock Blue mid
-    (0, 146, 146),   # 9: Peacock Blue light
-    (219, 146, 0),   # 10: Orange Yellow brass
+    (0, 73, 73),  # 7: Peacock Blue dark
+    (0, 109, 109),  # 8: Peacock Blue mid
+    (0, 146, 146),  # 9: Peacock Blue light
+    (219, 146, 0),  # 10: Orange Yellow brass
     (255, 182, 36),  # 11: Orange Yellow gold
-    (146, 146, 182), # 12: cool silver / disc mid
-    (0, 0, 0),       # 13: pure black / font drop shadow
-    (182, 182, 182), # 14: pearl lower shade (font gradient bottom)
-    (255, 255, 219), # 15: warm ivory (font gradient top)
+    (146, 146, 182),  # 12: cool silver / disc mid
+    (0, 0, 0),  # 13: pure black / font drop shadow
+    (182, 182, 182),  # 14: pearl lower shade (font gradient bottom)
+    (255, 255, 219),  # 15: warm ivory (font gradient top)
 ]
 
 PAL1 = [
-    (0, 73, 73),     # 0: Peacock Blue dark / grid
-    (0, 109, 109),   # 1: Peacock Blue shadow bevel
-    (0, 146, 146),   # 2: Peacock Blue mid
+    (0, 73, 73),  # 0: Peacock Blue dark / grid
+    (0, 109, 109),  # 1: Peacock Blue shadow bevel
+    (0, 146, 146),  # 2: Peacock Blue mid
     (36, 182, 182),  # 3: Peacock Blue light
-    (146, 255, 219), # 4: seafoam legal-move ring
-    (0, 36, 36),     # 5: cast felt shadow
-    (0, 0, 36),      # 6: obsidian outline / rim
-    (36, 36, 73),    # 7: obsidian body
-    (73, 73, 109),   # 8: obsidian mid
-    (146, 146, 182), # 9: obsidian specular
-    (109, 109, 146), # 10: pearl outline / rim
-    (182, 182, 219), # 11: pearl shadow
-    (219, 219, 219), # 12: pearl body
-    (255, 255, 255), # 13: pearl specular
-    (219, 73, 36),   # 14: ruby last-move gem
+    (146, 255, 219),  # 4: seafoam legal-move ring
+    (0, 36, 36),  # 5: cast felt shadow
+    (0, 0, 36),  # 6: obsidian outline / rim
+    (36, 36, 73),  # 7: obsidian body
+    (73, 73, 109),  # 8: obsidian mid
+    (146, 146, 182),  # 9: obsidian specular
+    (109, 109, 146),  # 10: pearl outline / rim
+    (182, 182, 219),  # 11: pearl shadow
+    (219, 219, 219),  # 12: pearl body
+    (255, 255, 255),  # 13: pearl specular
+    (219, 73, 36),  # 14: ruby last-move gem
     (255, 219, 73),  # 15: gold last-move glint
 ]
 
 # Sprite PAL2 + Alert Coral Font (13=shadow, 14=coral bottom, 15=coral top)
 PAL2 = [
-    (0, 0, 0),       # 0: transparent
-    (0, 0, 36),      # 1: obsidian outline
-    (36, 36, 73),    # 2: obsidian body
-    (73, 73, 109),   # 3: obsidian mid
-    (146, 146, 182), # 4: obsidian specular
-    (109, 109, 146), # 5: pearl outline
-    (182, 182, 219), # 6: pearl shadow
-    (219, 219, 219), # 7: pearl body
-    (255, 255, 255), # 8: pearl specular
-    (219, 146, 0),   # 9: cursor amber
+    (0, 0, 0),  # 0: transparent
+    (0, 0, 36),  # 1: obsidian outline
+    (36, 36, 73),  # 2: obsidian body
+    (73, 73, 109),  # 3: obsidian mid
+    (146, 146, 182),  # 4: obsidian specular
+    (109, 109, 146),  # 5: pearl outline
+    (182, 182, 219),  # 6: pearl shadow
+    (219, 219, 219),  # 7: pearl body
+    (255, 255, 255),  # 8: pearl specular
+    (219, 146, 0),  # 9: cursor amber
     (255, 182, 36),  # 10: cursor gold
-    (255, 219, 109), # 11: cursor bright glint
-    (0, 36, 36),     # 12: disc cast shadow
-    (0, 0, 0),       # 13: alert font drop shadow
-    (219, 73, 73),   # 14: alert coral bottom shade
-    (255, 146, 109), # 15: alert coral top highlight
+    (255, 219, 109),  # 11: cursor bright glint
+    (0, 36, 36),  # 12: disc cast shadow
+    (0, 0, 0),  # 13: alert font drop shadow
+    (219, 73, 73),  # 14: alert coral bottom shade
+    (255, 146, 109),  # 15: alert coral top highlight
 ]
 
 # Dialog Box PAL3 + Orange Yellow Gold Font (13=shadow, 14=gold bottom, 15=gold top)
 PAL3 = [
-    (36, 0, 36),     # 0: deep plum shadow
-    (36, 36, 73),    # 1: midnight velvet fill
-    (73, 73, 109),   # 2: damask accent
-    (73, 36, 0),     # 3: Burnt Sienna dark
-    (182, 73, 36),   # 4: Burnt Sienna mid
+    (36, 0, 36),  # 0: deep plum shadow
+    (36, 36, 73),  # 1: midnight velvet fill
+    (73, 73, 109),  # 2: damask accent
+    (73, 36, 0),  # 3: Burnt Sienna dark
+    (182, 73, 36),  # 4: Burnt Sienna mid
     (219, 109, 36),  # 5: Burnt Sienna highlight
-    (219, 146, 0),   # 6: brass trim
+    (219, 146, 0),  # 6: brass trim
     (255, 182, 36),  # 7: gold corner stud
-    (0, 0, 0),       # 8: unused
-    (0, 0, 0),       # 9: unused
-    (0, 0, 0),       # 10: unused
-    (0, 0, 0),       # 11: unused
-    (0, 0, 0),       # 12: unused
-    (0, 0, 0),       # 13: gold font drop shadow
-    (219, 146, 0),   # 14: gold font bottom shade
+    (0, 0, 0),  # 8: unused
+    (0, 0, 0),  # 9: unused
+    (0, 0, 0),  # 10: unused
+    (0, 0, 0),  # 11: unused
+    (0, 0, 0),  # 12: unused
+    (0, 0, 0),  # 13: gold font drop shadow
+    (219, 146, 0),  # 14: gold font bottom shade
     (255, 219, 73),  # 15: gold font top highlight
 ]
 
@@ -421,7 +426,8 @@ TITLE_GLYPHS: dict[str, list[str]] = {
 }
 
 
-def draw_mini_glyph(d: ImageDraw.ImageDraw, ch: str, x0: int, y0: int, fg: tuple[int, int, int], sh: tuple[int, int, int]) -> None:
+def draw_mini_glyph(d: ImageDraw.ImageDraw, ch: str, x0: int, y0: int, fg: tuple[int, int, int],
+                    sh: tuple[int, int, int]) -> None:
     rows = MINI_GLYPHS[ch]
     for ry, row in enumerate(rows):
         for rx, bit in enumerate(row):
@@ -722,7 +728,8 @@ def draw_felt_cell(d: ImageDraw.ImageDraw, x0: int, y0: int) -> None:
         d.point([(x0 + 1, y0 + i), (x0 + 1, y0 + i + 1)], fill=PAL1[3])
 
 
-def draw_board_disc(d: ImageDraw.ImageDraw, x0: int, y0: int, is_white: bool, last_move: bool) -> None:
+def draw_board_disc(d: ImageDraw.ImageDraw, x0: int, y0: int, is_white: bool,
+                    last_move: bool) -> None:
     cx, cy = x0 + 12, y0 + 11
     # Grounded cast shadow pressing into the fabric
     d.ellipse([cx - 8, cy - 6, cx + 10, cy + 12], fill=PAL1[0])
@@ -759,7 +766,8 @@ def build_board_cells() -> None:
         cx, cy = 12, y0 + 12
         if block == 1:
             # Faceted diamond-ring legal-move gem reticle with drop shadow
-            d.polygon([(cx + 1, cy - 4), (cx + 5, cy + 1), (cx + 1, cy + 5), (cx - 4, cy + 1)], outline=PAL1[0])
+            d.polygon([(cx + 1, cy - 4), (cx + 5, cy + 1), (cx + 1, cy + 5), (cx - 4, cy + 1)],
+                      outline=PAL1[0])
             d.polygon([(cx, cy - 4), (cx + 4, cy), (cx, cy + 4), (cx - 4, cy)], outline=PAL1[4])
             d.point([(cx, cy), (cx, cy - 1), (cx - 1, cy)], fill=PAL1[4])
         elif block == 2:
@@ -835,7 +843,7 @@ def build_sprites() -> None:
     flip = Image.new("RGBA", (312, 24), (0, 0, 0, 0))
     fd = ImageDraw.Draw(flip)
     widths = [9, 9, 8, 7, 5, 3, 1, 3, 5, 7, 8, 9, 9]
-    lifts =  [0, 1, 2, 2, 3, 3, 3, 3, 3, 2, 2, 1, 0]
+    lifts = [0, 1, 2, 2, 3, 3, 3, 3, 3, 2, 2, 1, 0]
     for idx, rx in enumerate(widths):
         cx = idx * 24 + 12
         cy = 11 - lifts[idx]
@@ -843,19 +851,24 @@ def build_sprites() -> None:
         # Grounded cast shadow on felt
         fd.ellipse([cx - rx + 1, 13 - ry, cx + rx + 1, 13 + ry], fill=(*PAL2[12], 255))
         if idx < 6:
-            fd.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(*PAL2[2], 255), outline=(*PAL2[1], 255))
+            fd.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(*PAL2[2], 255),
+                       outline=(*PAL2[1], 255))
             if rx >= 4:
-                fd.ellipse([cx - rx + 1, cy - ry + 1, cx + rx - 1, cy + ry - 1], fill=(*PAL2[3], 255))
+                fd.ellipse([cx - rx + 1, cy - ry + 1, cx + rx - 1, cy + ry - 1],
+                           fill=(*PAL2[3], 255))
             if rx >= 7:
                 fd.line([cx - rx + 2, cy - 5, cx + 1, cy - 6], fill=(*PAL2[4], 255))
         elif idx == 6:
             # Edge-on metallic two-tone rim
-            fd.rectangle([cx - 1, cy - ry, cx + 1, cy + ry], fill=(*PAL2[6], 255), outline=(*PAL2[1], 255))
+            fd.rectangle([cx - 1, cy - ry, cx + 1, cy + ry], fill=(*PAL2[6], 255),
+                         outline=(*PAL2[1], 255))
             fd.line([cx, cy - ry + 1, cx, cy + ry - 1], fill=(*PAL2[8], 255))
         else:
-            fd.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(*PAL2[6], 255), outline=(*PAL2[5], 255))
+            fd.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(*PAL2[6], 255),
+                       outline=(*PAL2[5], 255))
             if rx >= 4:
-                fd.ellipse([cx - rx + 1, cy - ry + 1, cx + rx - 1, cy + ry - 1], fill=(*PAL2[7], 255))
+                fd.ellipse([cx - rx + 1, cy - ry + 1, cx + rx - 1, cy + ry - 1],
+                           fill=(*PAL2[7], 255))
             if rx >= 7:
                 fd.line([cx - rx + 2, cy - 5, cx + 1, cy - 6], fill=(*PAL2[8], 255))
     to_indexed_exact(flip, PAL2, transparent_zero=True).save(OUT / "spr_disc_flip.png")
@@ -980,7 +993,8 @@ BAYER_4X4 = [
 
 
 def snap_9bit(rgb: tuple[int, int, int]) -> tuple[int, int, int]:
-    return tuple(min(GENESIS_9BIT, key=lambda v: abs(v - c)) for c in rgb)  # type: ignore[return-value]
+    return tuple(
+        min(GENESIS_9BIT, key=lambda v: abs(v - c)) for c in rgb)  # type: ignore[return-value]
 
 
 def quantize_portrait(
@@ -1151,6 +1165,7 @@ def rel_luminance(rgb: tuple[int, int, int]) -> float:
     def ch(v: int) -> float:
         s = v / 255.0
         return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
+
     return 0.2126 * ch(rgb[0]) + 0.7152 * ch(rgb[1]) + 0.0722 * ch(rgb[2])
 
 

@@ -8,6 +8,7 @@
 #include "reversi.h"
 #include "save.h"
 #include "sram.h"
+#include "themes.h"
 
 /* --- SGDK / audio mocks for host testing --- */
 
@@ -472,6 +473,16 @@ static void test_endgame_solver_10_and_12_empty(void) {
   ASSERT_TRUE(reversi_get_flips(board, mv5, CELL_BLACK, NULL) > 0);
 }
 
+static void test_default_theme_is_vermilion(void) {
+  test_sram_reset();
+  save_load();
+  ASSERT_TRUE(saveData.themeIndex == DEFAULT_THEME_INDEX);
+
+  saveData.themeIndex = 0;
+  save_reset_all();
+  ASSERT_TRUE(saveData.themeIndex == DEFAULT_THEME_INDEX);
+}
+
 int main(void) {
   printf("Running Turbo Reversi host unit tests...\n");
   RUN_TEST(test_xot_openings_all_legal);
@@ -487,6 +498,7 @@ int main(void) {
   RUN_TEST(test_pal_50hz_timing);
   RUN_TEST(test_opening_book_diversity_and_legality);
   RUN_TEST(test_endgame_solver_10_and_12_empty);
+  RUN_TEST(test_default_theme_is_vermilion);
   printf("Results: %d run, %d failed\n", testsRun, testsFailed);
   return testsFailed ? 1 : 0;
 }
