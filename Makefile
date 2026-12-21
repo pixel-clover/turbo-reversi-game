@@ -1,4 +1,4 @@
-.PHONY: all assets rom test play play-retroarch clean setup-hooks test-hooks
+.PHONY: help all assets rom test lint play play-retroarch clean setup-hooks test-hooks
 
 SGDK_IMAGE ?= ghcr.io/stephane-d/sgdk:latest
 ROM_OUT := out/turbo-reversi.md
@@ -8,27 +8,30 @@ LIBRETRO_CORE ?= /usr/lib/libretro/genesis_plus_gx_libretro.so
 .DEFAULT_GOAL := help
 
 help: ## Show the help messages for all targets
-	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' Makefile | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' Makefile | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
-all: assets rom
+all: assets rom ## Regenerate assets and build the Genesis ROM
 
-assets:
+assets: ## Regenerate game assets
 	python3 tools/prepare_assets.py
 
-rom:
+rom: ## Compile the Genesis ROM (with Dockerized SGDK)
 	docker run --rm --user $$(id -u):$$(id -g) -e HOME=/tmp -v "$$(pwd):/src" -w /src $(SGDK_IMAGE)
 	cp out/rom.bin $(ROM_OUT)
 
-test: all
+test: all ## Build the ROM and run headless verification
 	LIBRETRO_CORE="$(LIBRETRO_CORE)" python3 scripts/verify_genesis.py
 
-play: all
+lint: ## Run linter checks
+	ruff check --isolated --select E4,E7,E9,F tools scripts
+
+play: all ## Build and launch the ROM in BlastEm (or $(EMU))
 	$(EMU) $(ROM_OUT)
 
-play-retroarch: all
+play-retroarch: all ## Build and launch the ROM in RetroArch
 	retroarch -L "$(LIBRETRO_CORE)" $(ROM_OUT)
 
-clean:
+clean: ## Remove build outputs and generated resource files
 	rm -rf out res/gen res/resources.h res/resources.rs res/resources.s res/resources.d res/*.o
 
 setup-hooks: ## Install Git hooks (pre-commit and pre-push)
