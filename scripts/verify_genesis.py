@@ -1,0 +1,381 @@
+#!/usr/bin/env python3
+"""Headless verification of Turbo Reversi ROM via a Genesis libretro core."""
+
+from __future__ import annotations
+
+import ctypes
+import os
+import sys
+from pathlib import Path
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+ROM_PATH = ROOT / "out" / "turbo-reversi.md"
+OUT_DIR = ROOT / "out" / "verify"
+
+
+def resolve_core_path() -> Path | None:
+    env_core = os.environ.get("LIBRETRO_CORE", "").strip()
+    if env_core:
+        return Path(env_core).expanduser()
+    candidates = [
+        Path("/usr/lib/libretro/genesis_plus_gx_libretro.so"),
+        Path("/usr/lib/x86_64-linux-gnu/libretro/genesis_plus_gx_libretro.so"),
+        Path.home() / ".config/retroarch/cores/genesis_plus_gx_libretro.so",
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return None
+
+RETRO_DEVICE_JOYPAD = 1
+RETRO_JOYPAD_B = 0      # Genesis A
+RETRO_JOYPAD_START = 3  # Genesis Start
+RETRO_JOYPAD_UP = 4     # Genesis Up
+RETRO_JOYPAD_DOWN = 5   # Genesis Down
+RETRO_JOYPAD_LEFT = 6   # Genesis Left
+RETRO_JOYPAD_RIGHT = 7  # Genesis Right
+RETRO_JOYPAD_A = 8      # Genesis B
+RETRO_JOYPAD_X = 9      # Genesis C
+
+RETRO_PIXEL_0RGB1555 = 0
+RETRO_PIXEL_XRGB8888 = 1
+RETRO_PIXEL_RGB565 = 2
+
+
+class RetroGameInfo(ctypes.Structure):
+    _fields_ = [
+        ("path", ctypes.c_char_p),
+        ("data", ctypes.c_void_p),
+        ("size", ctypes.c_size_t),
+        ("meta", ctypes.c_char_p),
+    ]
+
+
+class RetroSystemInfo(ctypes.Structure):
+    _fields_ = [
+        ("library_name", ctypes.c_char_p),
+        ("library_version", ctypes.c_char_p),
+        ("valid_extensions", ctypes.c_char_p),
+        ("need_fullpath", ctypes.c_bool),
+        ("block_extract", ctypes.c_bool),
+    ]
+
+
+def main() -> int:
+    core_path = resolve_core_path()
+    if core_path is None or not core_path.exists():
+        print(
+            "Missing Genesis libretro core. Set LIBRETRO_CORE=/path/to/genesis_libretro.so",
+            file=sys.stderr,
+        )
+        return 1
+    if not ROM_PATH.exists():
+        print(f"Missing Genesis ROM: {ROM_PATH}", file=sys.stderr)
+        return 1
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    lib = ctypes.CDLL(str(core_path))
+
+    ENV_CB = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_uint, ctypes.c_void_p)
+    VIDEO_CB = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_size_t)
+    AUDIO_SAMPLE_CB = ctypes.CFUNCTYPE(None, ctypes.c_int16, ctypes.c_int16)
+    AUDIO_BATCH_CB = ctypes.CFUNCTYPE(ctypes.c_size_t, ctypes.POINTER(ctypes.c_int16), ctypes.c_size_t)
+    INPUT_POLL_CB = ctypes.CFUNCTYPE(None)
+    INPUT_STATE_CB = ctypes.CFUNCTYPE(ctypes.c_int16, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint)
+
+    state = {
+        "pixfmt": RETRO_PIXEL_0RGB1555,
+        "width": 0,
+        "height": 0,
+        "frame_rgb": b"",
+        "audio_nonzero": 0,
+        "audio_peak": 0,
+        "audio_unique": set(),
+        "buttons": set(),
+    }
+    sys_dir = str(OUT_DIR).encode("utf-8")
+
+    @ENV_CB
+    def env_cb(cmd: int, data: int) -> bool:
+        if cmd == 10 and data:
+            state["pixfmt"] = ctypes.cast(data, ctypes.POINTER(ctypes.c_uint)).contents.value
+            return True
+        if cmd in (9, 31) and data:
+            ctypes.cast(data, ctypes.POINTER(ctypes.c_char_p)).contents.value = sys_dir
+            return True
+        if cmd == 17 and data:
+            ctypes.cast(data, ctypes.POINTER(ctypes.c_bool)).contents.value = False
+            return True
+        if cmd in (8, 11, 18, 32, 35, 37, 55):
+            return True
+        return False
+
+    @VIDEO_CB
+    def video_cb(data: int, width: int, height: int, pitch: int) -> None:
+        if not data or width == 0 or height == 0:
+            return
+        pixfmt = state["pixfmt"]
+        buf = (ctypes.c_uint8 * (height * pitch)).from_address(data)
+        out = bytearray(width * height * 3)
+        idx = 0
+        for y in range(height):
+            row_off = y * pitch
+            if pixfmt == RETRO_PIXEL_XRGB8888:
+                for x in range(width):
+                    o = row_off + x * 4
+                    out[idx] = buf[o + 2]
+                    out[idx + 1] = buf[o + 1]
+                    out[idx + 2] = buf[o]
+                    idx += 3
+            elif pixfmt == RETRO_PIXEL_RGB565:
+                for x in range(width):
+                    o = row_off + x * 2
+                    px = buf[o] | (buf[o + 1] << 8)
+                    out[idx] = ((px >> 11) & 0x1F) << 3
+                    out[idx + 1] = ((px >> 5) & 0x3F) << 2
+                    out[idx + 2] = (px & 0x1F) << 3
+                    idx += 3
+            else:
+                for x in range(width):
+                    o = row_off + x * 2
+                    px = buf[o] | (buf[o + 1] << 8)
+                    out[idx] = ((px >> 10) & 0x1F) << 3
+                    out[idx + 1] = ((px >> 5) & 0x1F) << 3
+                    out[idx + 2] = (px & 0x1F) << 3
+                    idx += 3
+        state["width"] = width
+        state["height"] = height
+        state["frame_rgb"] = bytes(out)
+
+    @AUDIO_SAMPLE_CB
+    def audio_sample_cb(left: int, right: int) -> None:
+        if left != 0 or right != 0:
+            state["audio_nonzero"] += 1
+
+    @AUDIO_BATCH_CB
+    def audio_batch_cb(data, frames: int) -> int:
+        has_nonzero = False
+        uniq = state["audio_unique"]
+        peak = state["audio_peak"]
+        for i in range(min(frames * 2, 128)):
+            s = data[i]
+            if s != 0:
+                has_nonzero = True
+                a = abs(s)
+                if a > peak:
+                    peak = a
+                if len(uniq) < 4096:
+                    uniq.add(s)
+        if has_nonzero:
+            state["audio_nonzero"] += 1
+        state["audio_peak"] = peak
+        return frames
+
+    @INPUT_POLL_CB
+    def input_poll_cb() -> None:
+        pass
+
+    @INPUT_STATE_CB
+    def input_state_cb(port: int, device: int, index: int, btn_id: int) -> int:
+        if port == 0 and device == RETRO_DEVICE_JOYPAD and btn_id in state["buttons"]:
+            return 1
+        return 0
+
+    lib.retro_get_system_info.argtypes = [ctypes.POINTER(RetroSystemInfo)]
+    lib.retro_set_environment.argtypes = [ENV_CB]
+    lib.retro_set_video_refresh.argtypes = [VIDEO_CB]
+    lib.retro_set_audio_sample.argtypes = [AUDIO_SAMPLE_CB]
+    lib.retro_set_audio_sample_batch.argtypes = [AUDIO_BATCH_CB]
+    lib.retro_set_input_poll.argtypes = [INPUT_POLL_CB]
+    lib.retro_set_input_state.argtypes = [INPUT_STATE_CB]
+    lib.retro_load_game.argtypes = [ctypes.POINTER(RetroGameInfo)]
+    lib.retro_load_game.restype = ctypes.c_bool
+
+    sys_info = RetroSystemInfo()
+    lib.retro_get_system_info(ctypes.byref(sys_info))
+    print(f"Core: {sys_info.library_name.decode()} {sys_info.library_version.decode()}")
+
+    lib.retro_set_environment(env_cb)
+    lib.retro_set_video_refresh(video_cb)
+    lib.retro_set_audio_sample(audio_sample_cb)
+    lib.retro_set_audio_sample_batch(audio_batch_cb)
+    lib.retro_set_input_poll(input_poll_cb)
+    lib.retro_set_input_state(input_state_cb)
+    lib.retro_init()
+
+    rom_bytes = ROM_PATH.read_bytes()
+    rom_buf = ctypes.create_string_buffer(rom_bytes, len(rom_bytes))
+    game_info = RetroGameInfo(
+        path=str(ROM_PATH).encode("utf-8"),
+        data=ctypes.cast(rom_buf, ctypes.c_void_p),
+        size=len(rom_bytes),
+        meta=None,
+    )
+    if not lib.retro_load_game(ctypes.byref(game_info)):
+        print("retro_load_game failed!", file=sys.stderr)
+        return 1
+
+    def run_frames(n: int, buttons: set[int] | None = None) -> None:
+        state["buttons"] = set(buttons or ())
+        for _ in range(n):
+            lib.retro_run()
+
+    def tap(btn: int, wait: int = 4) -> None:
+        run_frames(3, {btn})
+        run_frames(wait)
+
+    def save_snap(name: str) -> bytes:
+        w, h, rgb = state["width"], state["height"], state["frame_rgb"]
+        assert w > 0 and h > 0 and len(rgb) == w * h * 3, f"Invalid frame {w}x{h}"
+        assert len(set(rgb)) > 3, f"Frame {name} looks blank!"
+        Image.frombytes("RGB", (w, h), rgb).save(OUT_DIR / name)
+        return rgb
+
+    # 0. Pixel Clover boot splash screen -> skip to Title screen
+    run_frames(80)
+    f_splash = save_snap("00_splash.png")
+
+    # 1. Title screen (allow smooth fade-out/fade-in to complete)
+    tap(RETRO_JOYPAD_START, wait=55)
+    f_title = save_snap("01_title.png")
+    assert f_title != f_splash, "Did not transition from Splash to Title!"
+
+    # 2. Start match -> VS splash (112x112 Lilith portrait), then enter Board on Theme 0: PEACOCK
+    tap(RETRO_JOYPAD_START, wait=55)
+    f_vs = save_snap("01b_vs_screen.png")
+    assert f_vs != f_title, "Did not transition from Title to VS Screen!"
+    tap(RETRO_JOYPAD_START, wait=40)
+    f_board = save_snap("02_theme_peacock.png")
+    assert f_board != f_vs, "Did not transition from VS Screen to Board!"
+
+    # 3. Coach Hint (Gen C = RETRO_JOYPAD_X) -> capture sparkle + COACH!
+    tap(RETRO_JOYPAD_X, wait=6)
+    f_coach = save_snap("03_coach_hint.png")
+    assert f_coach != f_board, "Coach hint did not appear!"
+
+    # 4. Place disc (Gen A = RETRO_JOYPAD_B) -> wait for CPU turn
+    run_frames(3, {RETRO_JOYPAD_B})
+    run_frames(85)
+    f_ai = save_snap("04_after_ai_turn.png")
+    assert f_ai != f_coach, "CPU did not complete its turn!"
+
+    # 4b. Pause -> switch BGM from BOSSA 115 to SWING 150, capture & resume
+    tap(RETRO_JOYPAD_START, wait=6)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_RIGHT, wait=12)
+    save_snap("04b_pause_bgm.png")
+    tap(RETRO_JOYPAD_START, wait=8)
+
+    # 5. Pause -> switch Theme to KYOTO ZEN (Wada #243), resume & capture
+    tap(RETRO_JOYPAD_START, wait=4)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_RIGHT, wait=4)
+    tap(RETRO_JOYPAD_START, wait=6)
+    f_kyoto = save_snap("05_theme_kyoto.png")
+
+    # 6. Pause -> switch Theme to MIDNIGHT (Wada #344), resume & capture
+    tap(RETRO_JOYPAD_START, wait=4)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_RIGHT, wait=4)
+    tap(RETRO_JOYPAD_START, wait=6)
+    f_midnight = save_snap("06_theme_midnight.png")
+    assert f_midnight != f_kyoto, "Midnight theme did not apply!"
+
+    # 7. Pause -> switch Theme to VERMILION (Wada #340), resume & capture
+    tap(RETRO_JOYPAD_START, wait=4)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_RIGHT, wait=4)
+    tap(RETRO_JOYPAD_START, wait=6)
+    f_vermilion = save_snap("07_theme_vermilion.png")
+    assert f_vermilion != f_midnight, "Vermilion theme did not apply!"
+
+    # 8. Return to Title (Start -> Up x1 -> A), switch Mode to PUZZLES (Right x2), start Puzzle 1
+    tap(RETRO_JOYPAD_START, wait=6)
+    tap(RETRO_JOYPAD_UP, wait=4)
+    tap(RETRO_JOYPAD_B, wait=40)
+    tap(RETRO_JOYPAD_RIGHT, wait=4)
+    tap(RETRO_JOYPAD_RIGHT, wait=4)
+    tap(RETRO_JOYPAD_START, wait=40)
+    save_snap("08_puzzle_mode.png")
+
+    # 9. Return to Title -> ARCADE (Right x1 from PUZZLES) -> skip VS -> activate SHIELD on E4
+    tap(RETRO_JOYPAD_START, wait=6)
+    tap(RETRO_JOYPAD_UP, wait=4)
+    tap(RETRO_JOYPAD_B, wait=40)
+    tap(RETRO_JOYPAD_RIGHT, wait=4)
+    tap(RETRO_JOYPAD_START, wait=55)
+    tap(RETRO_JOYPAD_START, wait=40)
+    tap(RETRO_JOYPAD_RIGHT, wait=3)
+    tap(RETRO_JOYPAD_DOWN, wait=3)
+    tap(RETRO_JOYPAD_X, wait=6)
+    save_snap("09_arcade_mode.png")
+
+    # 10. Return to Title -> GALLERY (Right x3 from ARCADE) -> capture 112x112 portrait gallery
+    tap(RETRO_JOYPAD_START, wait=6)
+    tap(RETRO_JOYPAD_UP, wait=4)
+    tap(RETRO_JOYPAD_B, wait=40)
+    for _ in range(3):
+        tap(RETRO_JOYPAD_RIGHT, wait=4)
+    tap(RETRO_JOYPAD_START, wait=40)
+    save_snap("10_gallery.png")
+
+    # 11. Back to Title (Gen B = RETRO_JOYPAD_A) -> JUKEBOX (Right x1 from GALLERY) -> capture Sound Test / Jukebox
+    tap(RETRO_JOYPAD_A, wait=40)
+    tap(RETRO_JOYPAD_RIGHT, wait=4)
+    tap(RETRO_JOYPAD_START, wait=40)
+    tap(RETRO_JOYPAD_RIGHT, wait=10)
+    save_snap("11_jukebox.png")
+
+    # 12. Back to Title -> SAVE DATA (Right x1 from JUKEBOX) -> Save Data Manager & 2-step Reset prompt
+    tap(RETRO_JOYPAD_A, wait=40)
+    tap(RETRO_JOYPAD_RIGHT, wait=4)
+    tap(RETRO_JOYPAD_START, wait=40)
+    save_snap("12_savedata.png")
+    tap(RETRO_JOYPAD_DOWN, wait=4)
+    tap(RETRO_JOYPAD_DOWN, wait=4)
+    tap(RETRO_JOYPAD_B, wait=6)
+    save_snap("12b_reset_confirm.png")
+    tap(RETRO_JOYPAD_A, wait=4)
+    tap(RETRO_JOYPAD_A, wait=40)
+
+    # 13. Mid-Match Suspend & Resume: wrap to 1P FREE -> play 1 move -> Pause -> SAVE & QUIT -> CONTINUE -> Resume
+    tap(RETRO_JOYPAD_RIGHT, wait=4)
+    tap(RETRO_JOYPAD_START, wait=55)
+    tap(RETRO_JOYPAD_START, wait=40)
+    run_frames(3, {RETRO_JOYPAD_B})
+    run_frames(85)
+    tap(RETRO_JOYPAD_START, wait=6)
+    tap(RETRO_JOYPAD_UP, wait=3)
+    tap(RETRO_JOYPAD_UP, wait=3)
+    tap(RETRO_JOYPAD_B, wait=40)
+    f_cont = save_snap("13_title_continue.png")
+    tap(RETRO_JOYPAD_START, wait=40)
+    f_resumed = save_snap("13b_resumed_match.png")
+    assert f_resumed != f_cont, "Did not resume suspended match from CONTINUE!"
+
+    assert state["audio_nonzero"] > 0, "No non-zero YM2612/PSG audio received from libretro core!"
+    assert state["audio_peak"] > 500, f"Audio peak too low: {state['audio_peak']}"
+    assert len(state["audio_unique"]) > 100, f"Audio sample diversity too low: {len(state['audio_unique'])}"
+
+    lib.retro_unload_game()
+    lib.retro_deinit()
+    print(
+        f"Turbo Reversi Genesis PASSED! Snapshots in {OUT_DIR}, "
+        f"audio_nonzero={state['audio_nonzero']}, peak={state['audio_peak']}, "
+        f"unique_samples={len(state['audio_unique'])}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

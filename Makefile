@@ -1,0 +1,42 @@
+.PHONY: all assets rom test play play-retroarch clean setup-hooks test-hooks
+
+SGDK_IMAGE ?= ghcr.io/stephane-d/sgdk:latest
+ROM_OUT := out/turbo-reversi.md
+EMU ?= blastem
+LIBRETRO_CORE ?= /usr/lib/libretro/genesis_plus_gx_libretro.so
+
+.DEFAULT_GOAL := help
+
+help: ## Show the help messages for all targets
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' Makefile | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
+
+all: assets rom
+
+assets:
+	python3 tools/prepare_assets.py
+
+rom:
+	docker run --rm --user $$(id -u):$$(id -g) -e HOME=/tmp -v "$$(pwd):/src" -w /src $(SGDK_IMAGE)
+	cp out/rom.bin $(ROM_OUT)
+
+test: all
+	LIBRETRO_CORE="$(LIBRETRO_CORE)" python3 scripts/verify_genesis.py
+
+play: all
+	$(EMU) $(ROM_OUT)
+
+play-retroarch: all
+	retroarch -L "$(LIBRETRO_CORE)" $(ROM_OUT)
+
+clean:
+	rm -rf out res/gen res/resources.h res/resources.rs res/resources.s res/resources.d res/*.o
+
+setup-hooks: ## Install Git hooks (pre-commit and pre-push)
+	@echo "Installing Git hooks..."
+	@pre-commit install --hook-type pre-commit
+	@pre-commit install --hook-type pre-push
+	@pre-commit install-hooks
+
+test-hooks: ## Run Git hooks on all files manually
+	@echo "Running Git hooks..."
+	@pre-commit run --all-files

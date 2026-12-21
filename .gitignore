@@ -1,0 +1,17 @@
+.idea/
+
+out/
+res/gen/
+res/resources.h
+res/resources.rs
+res/resources.s
+res/resources.d
+res/*.o
+src/boot/sega.s
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+*.srm
+*.sav
+.cppls/

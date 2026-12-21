@@ -1,0 +1,555 @@
+#include "audio.h"
+#include "genesis.h"
+#include "puzzles.h"
+#include "render.h"
+#include "reversi.h"
+#include "save.h"
+#include "themes.h"
+
+#define TITLE_ITEMS 7
+#define PAUSE_ITEMS 10
+
+static u8 titleRow = 0;
+static u8 pauseRow = 0;
+static u8 galleryRow = 0;
+static u8 jukeboxBgm = 0;
+static u8 jukeboxSfx = 0;
+static u8 saveDataRow = 0;
+static bool saveResetConfirm = FALSE;
+static u8 dirRepeatDelay = 0;
+
+static void toggle_sound(void) {
+  saveData.soundEnabled = saveData.soundEnabled ? 0 : 1;
+  audio_set_enabled(saveData.soundEnabled != 0);
+  save_store();
+  if (saveData.soundEnabled) {
+    audio_set_bgm((gGame.screen == SMODE_TITLE)
+                      ? BGM_TITLE
+                      : audio_game_bgm_track(saveData.bgmIndex));
+    audio_play_sfx(SFX_MENU, 0);
+  }
+}
+
+static void toggle_hints(void) {
+  saveData.hintsEnabled = saveData.hintsEnabled ? 0 : 1;
+  save_store();
+  gGame.boardDirty = TRUE;
+  audio_play_sfx(SFX_MENU, 0);
+}
+
+static void cycle_theme(s8 dir) {
+  saveData.themeIndex =
+      (u8)(((s8)saveData.themeIndex + NUM_THEMES + dir) % NUM_THEMES);
+  save_store();
+  render_apply_theme();
+  audio_play_sfx(SFX_MENU, 0);
+}
+
+static void cycle_bgm(s8 dir) {
+  saveData.bgmIndex =
+      (u8)(((s8)saveData.bgmIndex + NUM_GAME_BGMS + dir) % NUM_GAME_BGMS);
+  save_store();
+  audio_set_bgm(audio_game_bgm_track(saveData.bgmIndex));
+  audio_play_sfx(SFX_MENU, 0);
+}
+
+static void cycle_skin(s8 dir) {
+  saveData.discSkin =
+      (u8)(((s8)saveData.discSkin + NUM_DISC_SKINS + dir) % NUM_DISC_SKINS);
+  save_store();
+  render_apply_theme();
+  audio_play_sfx(SFX_MENU, 0);
+}
+
+static void handle_splash(u16 just) {
+  if (gGame.splashFrames <= 145 &&
+      (just & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) {
+    gGame.screen = SMODE_TITLE;
+    audio_set_bgm(BGM_TITLE);
+  }
+}
+
+static void handle_title(u16 just) {
+  if (just & BUTTON_UP) {
+    titleRow = (u8)((titleRow + TITLE_ITEMS - 1) % TITLE_ITEMS);
+    render_set_title_cursor(titleRow);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & BUTTON_DOWN) {
+    titleRow = (u8)((titleRow + 1) % TITLE_ITEMS);
+    render_set_title_cursor(titleRow);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & (BUTTON_LEFT | BUTTON_RIGHT)) {
+    s8 dir = (just & BUTTON_RIGHT) ? 1 : -1;
+    switch (titleRow) {
+    case 0: {
+      u8 modeCount = save_has_suspend() ? 10 : 9;
+      gGame.gameMode =
+          (GameMode)(((s8)gGame.gameMode + modeCount + dir) % modeCount);
+      audio_play_sfx(SFX_MENU, 0);
+      break;
+    }
+    case 1:
+      if (gGame.gameMode == GMODE_PUZZLE) {
+        gGame.puzzleIndex =
+            (u8)(((s8)gGame.puzzleIndex + NUM_PUZZLES + dir) % NUM_PUZZLES);
+        audio_play_sfx(SFX_MENU, 0);
+      } else if (gGame.gameMode == GMODE_TOURNEY) {
+        gGame.tourneyStage = (u8)(((s8)gGame.tourneyStage + 4 + dir) % 4);
+        audio_play_sfx(SFX_MENU, 0);
+      } else if (gGame.gameMode == GMODE_1P || gGame.gameMode == GMODE_ARCADE) {
+        u8 maxLvl = saveData.tourneyCleared ? 5 : 4;
+        gGame.aiLevel =
+            (u8)(1 + (((s8)gGame.aiLevel - 1 + maxLvl + dir) % maxLvl));
+        audio_play_sfx(SFX_MENU, 0);
+      } else {
+        audio_play_sfx(SFX_CURSOR, 0);
+      }
+      break;
+    case 2:
+      if (gGame.gameMode == GMODE_1P || gGame.gameMode == GMODE_ARCADE ||
+          gGame.gameMode == GMODE_2P) {
+        gGame.humanColor =
+            (gGame.humanColor == CELL_BLACK) ? CELL_WHITE : CELL_BLACK;
+        audio_play_sfx(SFX_MENU, 0);
+      } else {
+        audio_play_sfx(SFX_CURSOR, 0);
+      }
+      break;
+    case 3:
+      if (gGame.gameMode == GMODE_ARCADE) {
+        gGame.arcadeSkill =
+            (ArcadeSkill)(((s8)gGame.arcadeSkill + 3 + dir) % 3);
+        audio_play_sfx(SFX_MENU, 0);
+      } else if (gGame.gameMode == GMODE_1P || gGame.gameMode == GMODE_2P ||
+                 gGame.gameMode == GMODE_DEMO) {
+        gGame.startOpt = (StartOption)(((s8)gGame.startOpt + 3 + dir) % 3);
+        audio_play_sfx(SFX_MENU, 0);
+      } else {
+        audio_play_sfx(SFX_CURSOR, 0);
+      }
+      break;
+    case 4:
+      if (gGame.gameMode == GMODE_1P || gGame.gameMode == GMODE_TOURNEY ||
+          gGame.gameMode == GMODE_ARCADE || gGame.gameMode == GMODE_2P) {
+        gGame.timeOpt = (TimeOption)(((s8)gGame.timeOpt + 4 + dir) % 4);
+        audio_play_sfx(SFX_MENU, 0);
+      } else {
+        audio_play_sfx(SFX_CURSOR, 0);
+      }
+      break;
+    case 5:
+      cycle_theme(dir);
+      break;
+    case 6:
+      if (dir < 0)
+        toggle_hints();
+      else
+        toggle_sound();
+      break;
+    }
+    render_set_title_cursor(titleRow);
+  } else if (just & (BUTTON_A | BUTTON_START)) {
+    if (gGame.gameMode == GMODE_CONTINUE) {
+      if (!reversi_resume_match()) {
+        gGame.gameMode = GMODE_1P;
+        render_set_title_cursor(titleRow);
+        audio_play_sfx(SFX_INVALID, 0);
+      }
+    } else if (gGame.gameMode == GMODE_GALLERY) {
+      galleryRow = 0;
+      render_set_gallery_index(galleryRow);
+      gGame.screen = SMODE_GALLERY;
+      audio_set_bgm(BGM_TITLE);
+      audio_play_sfx(SFX_MENU, 0);
+    } else if (gGame.gameMode == GMODE_JUKEBOX) {
+      jukeboxBgm = 0;
+      jukeboxSfx = 0;
+      render_set_jukebox_state(jukeboxBgm, jukeboxSfx);
+      gGame.screen = SMODE_JUKEBOX;
+      audio_set_bgm(BGM_TITLE);
+      audio_play_sfx(SFX_MENU, 0);
+    } else if (gGame.gameMode == GMODE_SAVEDATA) {
+      saveDataRow = 0;
+      saveResetConfirm = FALSE;
+      render_set_savedata_state(saveDataRow, saveResetConfirm);
+      gGame.screen = SMODE_SAVEDATA;
+      audio_set_bgm(BGM_TITLE);
+      audio_play_sfx(SFX_MENU, 0);
+    } else {
+      reversi_start_match();
+    }
+  }
+}
+
+static void handle_playing(u16 curr, u16 just) {
+  if (just & BUTTON_START) {
+    if (gGame.gameMode == GMODE_DEMO) {
+      gGame.screen = SMODE_TITLE;
+      audio_set_bgm(BGM_TITLE);
+      audio_play_sfx(SFX_MENU, 0);
+      return;
+    }
+    pauseRow = 0;
+    render_set_pause_cursor(pauseRow);
+    gGame.screen = SMODE_PAUSED;
+    audio_play_sfx(SFX_MENU, 0);
+    return;
+  }
+
+  if (gGame.gameMode == GMODE_DEMO) {
+    if (just & (BUTTON_A | BUTTON_B | BUTTON_C)) {
+      gGame.screen = SMODE_TITLE;
+      audio_set_bgm(BGM_TITLE);
+      audio_play_sfx(SFX_MENU, 0);
+    }
+    return;
+  }
+
+  if (just & BUTTON_B) {
+    reversi_undo();
+    return;
+  }
+
+  if (just & BUTTON_C) {
+    if (gGame.gameMode == GMODE_ARCADE) {
+      reversi_use_skill();
+    } else {
+      reversi_request_coach();
+    }
+    return;
+  }
+
+  if (just & BUTTON_A) {
+    u8 pos = (u8)((gGame.cursorRow << 3) | gGame.cursorCol);
+    reversi_try_human_move(pos);
+    return;
+  }
+
+  if (just & BUTTON_DIR) {
+    dirRepeatDelay = 14;
+  } else if (curr & BUTTON_DIR) {
+    if (dirRepeatDelay > 0) {
+      dirRepeatDelay--;
+      curr &= (u16)(~BUTTON_DIR);
+    } else {
+      dirRepeatDelay = 5;
+    }
+  }
+
+  {
+    u16 moveMask = (just & BUTTON_DIR)
+                       ? (just & BUTTON_DIR)
+                       : ((dirRepeatDelay == 5) ? (curr & BUTTON_DIR) : 0);
+    if (moveMask) {
+      if (moveMask & BUTTON_UP)
+        gGame.cursorRow = (u8)((gGame.cursorRow + 7) & 7);
+      if (moveMask & BUTTON_DOWN)
+        gGame.cursorRow = (u8)((gGame.cursorRow + 1) & 7);
+      if (moveMask & BUTTON_LEFT)
+        gGame.cursorCol = (u8)((gGame.cursorCol + 7) & 7);
+      if (moveMask & BUTTON_RIGHT)
+        gGame.cursorCol = (u8)((gGame.cursorCol + 1) & 7);
+      reversi_update_preview();
+      audio_play_sfx(SFX_CURSOR, 0);
+    }
+  }
+}
+
+static void handle_paused(u16 just) {
+  if (just & (BUTTON_START | BUTTON_B)) {
+    gGame.screen = SMODE_PLAYING;
+    gGame.boardDirty = TRUE;
+    audio_play_sfx(SFX_MENU, 0);
+    return;
+  }
+
+  if (just & BUTTON_UP) {
+    pauseRow = (u8)((pauseRow + PAUSE_ITEMS - 1) % PAUSE_ITEMS);
+    render_set_pause_cursor(pauseRow);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & BUTTON_DOWN) {
+    pauseRow = (u8)((pauseRow + 1) % PAUSE_ITEMS);
+    render_set_pause_cursor(pauseRow);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & (BUTTON_A | BUTTON_C | BUTTON_LEFT | BUTTON_RIGHT)) {
+    bool confirm = (just & (BUTTON_A | BUTTON_C)) != 0;
+    s8 dir = (just & BUTTON_LEFT) ? -1 : 1;
+    if (!confirm && (pauseRow < 3 || pauseRow > 7)) {
+      return;
+    }
+    switch (pauseRow) {
+    case 0:
+      gGame.screen = SMODE_PLAYING;
+      gGame.boardDirty = TRUE;
+      audio_play_sfx(SFX_MENU, 0);
+      break;
+    case 1:
+      if (gGame.gameMode == GMODE_PUZZLE) {
+        reversi_start_match();
+      } else if (gGame.gameMode == GMODE_ARCADE) {
+        gGame.screen = SMODE_PLAYING;
+        gGame.boardDirty = TRUE;
+        reversi_use_skill();
+      } else {
+        gGame.screen = SMODE_PLAYING;
+        gGame.boardDirty = TRUE;
+        reversi_undo();
+      }
+      break;
+    case 2:
+      gGame.screen = SMODE_PLAYING;
+      gGame.boardDirty = TRUE;
+      reversi_request_coach();
+      break;
+    case 3:
+      cycle_theme(dir);
+      render_set_pause_cursor(pauseRow);
+      break;
+    case 4:
+      cycle_bgm(dir);
+      render_set_pause_cursor(pauseRow);
+      break;
+    case 5:
+      cycle_skin(dir);
+      render_set_pause_cursor(pauseRow);
+      break;
+    case 6:
+      toggle_hints();
+      render_set_pause_cursor(pauseRow);
+      break;
+    case 7:
+      toggle_sound();
+      render_set_pause_cursor(pauseRow);
+      break;
+    case 8:
+      if (!reversi_suspend_match()) {
+        audio_play_sfx(SFX_INVALID, 0);
+      }
+      break;
+    case 9:
+      gGame.screen = SMODE_TITLE;
+      audio_set_bgm(BGM_TITLE);
+      audio_play_sfx(SFX_MENU, 0);
+      break;
+    }
+  }
+}
+
+static void handle_gameover(u16 just) {
+  if (gGame.winCelebFrames > 0) {
+    if (just & BUTTON_ALL)
+      gGame.winCelebFrames = 0;
+    return;
+  }
+  if (just & (BUTTON_A | BUTTON_START)) {
+    if (gGame.gameMode == GMODE_PUZZLE && gGame.puzzleSolved) {
+      gGame.puzzleIndex = (u8)((gGame.puzzleIndex + 1) % NUM_PUZZLES);
+    } else if (gGame.gameMode == GMODE_TOURNEY &&
+               gGame.winner == gGame.humanColor && gGame.tourneyStage < 3) {
+      gGame.tourneyStage++;
+    }
+    reversi_start_match();
+  } else if ((just & BUTTON_C) && gGame.historyLen > 0) {
+    reversi_start_replay();
+  } else if (just & BUTTON_B) {
+    gGame.screen = SMODE_TITLE;
+    audio_set_bgm(BGM_TITLE);
+    audio_play_sfx(SFX_MENU, 0);
+  }
+}
+
+static void handle_vs(u16 just) {
+  if (gGame.vsFrames <= 190 &&
+      (just & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) {
+    reversi_begin_from_vs();
+    audio_play_sfx(SFX_MENU, 0);
+  }
+}
+
+static void handle_gallery(u16 just) {
+  if (just & BUTTON_LEFT) {
+    galleryRow = (u8)((galleryRow + 4) % 5);
+    render_set_gallery_index(galleryRow);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & BUTTON_RIGHT) {
+    galleryRow = (u8)((galleryRow + 1) % 5);
+    render_set_gallery_index(galleryRow);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & BUTTON_A) {
+    audio_play_sfx((saveData.unlockedRivalsMask & (1U << galleryRow))
+                       ? SFX_CORNER
+                       : SFX_INVALID,
+                   0);
+  } else if (just & (BUTTON_B | BUTTON_START)) {
+    gGame.screen = SMODE_TITLE;
+    audio_set_bgm(BGM_TITLE);
+    audio_play_sfx(SFX_MENU, 0);
+  }
+}
+
+static void handle_jukebox(u16 just) {
+  static const BgmTrack JB_BGMS[5] = {BGM_TITLE, BGM_GAME_ZEN, BGM_GAME_BOSSA,
+                                      BGM_GAME_SWING, BGM_HURRY};
+  static const SoundEffect JB_SFXS[6] = {SFX_PLACE, SFX_FLIP, SFX_CORNER,
+                                         SFX_COACH, SFX_WIN,  SFX_INVALID};
+  if (just & (BUTTON_LEFT | BUTTON_RIGHT)) {
+    s8 dir = (just & BUTTON_RIGHT) ? 1 : -1;
+    jukeboxBgm = (u8)(((s8)jukeboxBgm + 5 + dir) % 5);
+    render_set_jukebox_state(jukeboxBgm, jukeboxSfx);
+    audio_set_bgm(JB_BGMS[jukeboxBgm]);
+  } else if (just & (BUTTON_UP | BUTTON_DOWN)) {
+    s8 dir = (just & BUTTON_DOWN) ? 1 : -1;
+    jukeboxSfx = (u8)(((s8)jukeboxSfx + 6 + dir) % 6);
+    render_set_jukebox_state(jukeboxBgm, jukeboxSfx);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & BUTTON_A) {
+    audio_play_sfx(JB_SFXS[jukeboxSfx], 3);
+  } else if (just & BUTTON_C) {
+    audio_set_bgm(BGM_NONE);
+  } else if (just & (BUTTON_B | BUTTON_START)) {
+    gGame.screen = SMODE_TITLE;
+    audio_set_bgm(BGM_TITLE);
+    audio_play_sfx(SFX_MENU, 0);
+  }
+}
+
+static void handle_replay(u16 just) {
+  if (just & BUTTON_LEFT) {
+    gGame.replayAuto = FALSE;
+    reversi_replay_step(-1);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & BUTTON_RIGHT) {
+    gGame.replayAuto = FALSE;
+    reversi_replay_step(1);
+    audio_play_sfx(SFX_PLACE, 0);
+  } else if (just & BUTTON_A) {
+    gGame.replayAuto = !gGame.replayAuto;
+    audio_play_sfx(SFX_MENU, 0);
+  } else if (just & (BUTTON_B | BUTTON_START)) {
+    gGame.screen = SMODE_TITLE;
+    audio_set_bgm(BGM_TITLE);
+    audio_play_sfx(SFX_MENU, 0);
+  }
+}
+
+static void handle_savedata(u16 just) {
+  if (saveResetConfirm) {
+    if (just & BUTTON_A) {
+      save_reset_all();
+      audio_set_enabled(TRUE);
+      render_apply_theme();
+      audio_set_bgm(BGM_TITLE);
+      saveResetConfirm = FALSE;
+      render_set_savedata_state(saveDataRow, FALSE);
+      audio_play_sfx(SFX_UNDO, 0);
+    } else if (just & (BUTTON_B | BUTTON_START)) {
+      saveResetConfirm = FALSE;
+      render_set_savedata_state(saveDataRow, FALSE);
+      audio_play_sfx(SFX_CURSOR, 0);
+    }
+    return;
+  }
+
+  if (just & BUTTON_UP) {
+    saveDataRow = (u8)((saveDataRow + 2) % 3);
+    render_set_savedata_state(saveDataRow, FALSE);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & BUTTON_DOWN) {
+    saveDataRow = (u8)((saveDataRow + 1) % 3);
+    render_set_savedata_state(saveDataRow, FALSE);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & BUTTON_A) {
+    if (saveDataRow == 0) {
+      if (!reversi_resume_match())
+        audio_play_sfx(SFX_INVALID, 0);
+    } else if (saveDataRow == 1) {
+      if (save_has_suspend()) {
+        save_suspend_clear();
+        if (gGame.gameMode == GMODE_CONTINUE)
+          gGame.gameMode = GMODE_1P;
+        render_set_savedata_state(saveDataRow, FALSE);
+        audio_play_sfx(SFX_UNDO, 0);
+      } else {
+        audio_play_sfx(SFX_INVALID, 0);
+      }
+    } else {
+      saveResetConfirm = TRUE;
+      render_set_savedata_state(saveDataRow, TRUE);
+      audio_play_sfx(SFX_MENU, 0);
+    }
+  } else if (just & (BUTTON_B | BUTTON_START)) {
+    if (gGame.gameMode == GMODE_CONTINUE && !save_has_suspend())
+      gGame.gameMode = GMODE_1P;
+    gGame.screen = SMODE_TITLE;
+    audio_set_bgm(BGM_TITLE);
+    audio_play_sfx(SFX_MENU, 0);
+  }
+}
+
+int main(bool hardReset) {
+  u16 prevJoy = 0;
+
+  (void)hardReset;
+
+  JOY_init();
+  save_load();
+  audio_init();
+  audio_set_enabled(saveData.soundEnabled != 0);
+  reversi_init();
+  render_init();
+  audio_set_bgm(BGM_NONE);
+
+  while (TRUE) {
+    u16 curr1 = JOY_readJoypad(JOY_1);
+    u16 curr2 = JOY_readJoypad(JOY_2);
+    u16 curr = curr1;
+    if (gGame.screen == SMODE_PLAYING && gGame.gameMode == GMODE_2P &&
+        gGame.currentPlayer == CELL_WHITE) {
+      curr = curr1 | curr2;
+    }
+    {
+      u16 just = curr & (u16)(~prevJoy);
+      prevJoy = curr;
+
+      switch (gGame.screen) {
+      case SMODE_SPLASH:
+        handle_splash(just);
+        break;
+      case SMODE_TITLE:
+        handle_title(just);
+        break;
+      case SMODE_VS:
+        handle_vs(just);
+        break;
+      case SMODE_PLAYING:
+        handle_playing(curr, just);
+        break;
+      case SMODE_PAUSED:
+        handle_paused(just);
+        break;
+      case SMODE_GAMEOVER:
+        handle_gameover(just);
+        break;
+      case SMODE_REPLAY:
+        handle_replay(just);
+        break;
+      case SMODE_GALLERY:
+        handle_gallery(just);
+        break;
+      case SMODE_JUKEBOX:
+        handle_jukebox(just);
+        break;
+      case SMODE_SAVEDATA:
+        handle_savedata(just);
+        break;
+      }
+    }
+
+    reversi_step();
+    audio_update();
+    render_frame();
+    SYS_doVBlankProcess();
+  }
+
+  return 0;
+}

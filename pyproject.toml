@@ -1,0 +1,10 @@
+[project]
+name = "turbo-reversi"
+version = "0.1.0"
+description = "The Python environment for the Turbo Reversi project"
+
+requires-python = ">=3.10,<4.0"
+dependencies = [
+    "pillow>=10.0.0",
+    "pre-commit>=4.2.0",
+]
