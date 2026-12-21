@@ -9,6 +9,7 @@
 #include "save.h"
 #include "sram.h"
 #include "themes.h"
+#include "version.h"
 
 /* --- SGDK / audio mocks for host testing --- */
 
@@ -645,6 +646,19 @@ static void test_multi_slot_suspend_and_replay_bookmarks(void) {
   ASSERT_TRUE(gGame.historyLen == 1);
 }
 
+static void test_version_metadata(void) {
+  char buf[16];
+  sprintf(buf, "%u.%u.%u", (unsigned)GAME_VERSION_MAJOR,
+          (unsigned)GAME_VERSION_MINOR, (unsigned)GAME_VERSION_PATCH);
+  ASSERT_TRUE(strcmp(buf, GAME_VERSION_STR) == 0);
+  ASSERT_TRUE(strcmp(GAME_VERSION_TAG, "V" GAME_VERSION_STR) == 0);
+  ASSERT_TRUE(strlen(GAME_VERSION_TAG) <= 10);
+  ASSERT_TRUE(strlen(GAME_ROM_REVISION) == 2);
+  ASSERT_TRUE(strlen(GAME_ROM_SERIAL) == 14);
+  ASSERT_TRUE(strlen(GAME_ROM_NOTES) == 40);
+  ASSERT_TRUE(strstr(GAME_ROM_NOTES, GAME_VERSION_TAG) != NULL);
+}
+
 int main(void) {
   printf("Running Turbo Reversi host unit tests...\n");
   RUN_TEST(test_xot_openings_all_legal);
@@ -664,6 +678,7 @@ int main(void) {
   RUN_TEST(test_new_puzzles_12_to_15);
   RUN_TEST(test_replay_move_analysis);
   RUN_TEST(test_multi_slot_suspend_and_replay_bookmarks);
+  RUN_TEST(test_version_metadata);
   printf("Results: %d run, %d failed\n", testsRun, testsFailed);
   return testsFailed ? 1 : 0;
 }

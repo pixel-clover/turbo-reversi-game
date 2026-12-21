@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -210,6 +211,20 @@ def main() -> int:
     lib.retro_init()
 
     rom_bytes = ROM_PATH.read_bytes()
+    ver_header = (ROOT / "src" / "version.h").read_text(encoding="utf-8")
+    ver_m = re.search(r'#define\s+GAME_VERSION_STR\s+"([^"]+)"', ver_header)
+    rev_m = re.search(r'#define\s+GAME_ROM_REVISION\s+"([^"]+)"', ver_header)
+    assert ver_m and rev_m, "Failed to parse version metadata from src/version.h"
+    ver_str = ver_m.group(1)
+    rev_str = rev_m.group(1)
+    assert rom_bytes[0x180:0x18E] == f"GM 00000002-{rev_str}".encode("ascii"), (
+        f"Unexpected ROM serial: {rom_bytes[0x180:0x18E]!r}"
+    )
+    notes = rom_bytes[0x1C8:0x1F0]
+    assert len(notes) == 40 and f"V{ver_str}".encode("ascii") in notes, (
+        f"Unexpected ROM notes: {notes!r}"
+    )
+
     rom_buf = ctypes.create_string_buffer(rom_bytes, len(rom_bytes))
     game_info = RetroGameInfo(
         path=str(ROM_PATH).encode("utf-8"),

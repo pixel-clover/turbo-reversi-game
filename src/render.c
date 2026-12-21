@@ -6,6 +6,7 @@
 #include "reversi.h"
 #include "save.h"
 #include "themes.h"
+#include "version.h"
 
 static Sprite *sprCursor;
 static Sprite *sprPlace;
@@ -734,9 +735,14 @@ static void draw_title_menu(void) {
           saveData.soundEnabled ? "ON" : "OFF");
   VDP_drawTextBGFill(BG_A, buf, 7, 23, 26);
 
-  VDP_setTextPalette(PAL2);
-  VDP_drawTextBGFill(BG_A, "PRESS A OR START TO PLAY", 8, 25, 24);
-  VDP_setTextPalette(PAL0);
+  {
+    u16 verLen = (u16)strlen(GAME_VERSION_TAG);
+    u16 verX = (u16)(33 - verLen);
+    VDP_setTextPalette(PAL2);
+    VDP_drawTextBGFill(BG_A, "PRESS A/START", 7, 25, (u16)(verX - 7));
+    VDP_setTextPalette(PAL0);
+    VDP_drawTextBG(BG_A, GAME_VERSION_TAG, verX, 25);
+  }
 }
 
 static void draw_pause_overlay(void) {
@@ -894,6 +900,8 @@ static void draw_splash_screen(void) {
   }
   VDP_setTextPalette(PAL0);
   VDP_drawTextBG(BG_A, "A PIXEL CLOVER GAME", 10, 19);
+  VDP_drawTextBG(BG_A, GAME_VERSION_TAG,
+                 (u16)(20 - (strlen(GAME_VERSION_TAG) >> 1)), 21);
 }
 
 static void draw_vs_screen(void) {
