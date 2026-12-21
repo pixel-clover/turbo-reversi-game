@@ -49,7 +49,7 @@ static const FmPatch PATCH_RHODES = {.alg = 5,
                                      .pan = 0xC0,
                                      .dt = {0, 0, 7, 1},
                                      .mul = {1, 1, 2, 1},
-                                     .tl = {24, 16, 19, 14},
+                                     .tl = {24, 24, 27, 22},
                                      .rs = {1, 1, 1, 1},
                                      .ar = {31, 30, 31, 30},
                                      .dr = {12, 8, 11, 7},
@@ -64,7 +64,7 @@ static const FmPatch PATCH_PAD = {.alg = 2,
                                   .pan = 0x80,
                                   .dt = {1, 7, 2, 0},
                                   .mul = {1, 1, 2, 1},
-                                  .tl = {32, 30, 26, 20},
+                                  .tl = {32, 30, 26, 28},
                                   .rs = {0, 0, 0, 0},
                                   .ar = {14, 15, 16, 13},
                                   .dr = {4, 5, 5, 3},
@@ -78,7 +78,7 @@ static const FmPatch PATCH_BASS = {.alg = 0,
                                    .pan = 0xC0,
                                    .dt = {0, 0, 0, 0},
                                    .mul = {1, 2, 1, 1},
-                                   .tl = {32, 24, 22, 11},
+                                   .tl = {32, 24, 22, 19},
                                    .rs = {1, 1, 1, 1},
                                    .ar = {31, 31, 31, 31},
                                    .dr = {14, 11, 10, 8},
@@ -93,7 +93,7 @@ static const FmPatch PATCH_VIBES = {.alg = 4,
                                     .pan = 0x40,
                                     .dt = {1, 0, 7, 0},
                                     .mul = {4, 1, 2, 1},
-                                    .tl = {28, 17, 30, 17},
+                                    .tl = {28, 25, 30, 25},
                                     .rs = {1, 1, 1, 1},
                                     .ar = {31, 31, 31, 31},
                                     .dr = {13, 9, 12, 9},
@@ -149,7 +149,7 @@ static const FmPatch PATCH_KICK = {.alg = 0,
                                    .pan = 0xC0,
                                    .dt = {0, 0, 0, 0},
                                    .mul = {1, 1, 1, 1},
-                                   .tl = {14, 16, 18, 12},
+                                   .tl = {14, 16, 18, 20},
                                    .rs = {2, 2, 2, 2},
                                    .ar = {31, 31, 31, 31},
                                    .dr = {24, 22, 21, 19},
@@ -163,7 +163,7 @@ static const FmPatch PATCH_RIMSHOT = {.alg = 7,
                                       .pan = 0xC0,
                                       .dt = {3, 5, 2, 7},
                                       .mul = {7, 11, 5, 3},
-                                      .tl = {22, 24, 24, 20},
+                                      .tl = {30, 32, 32, 28},
                                       .rs = {2, 2, 2, 2},
                                       .ar = {31, 31, 31, 31},
                                       .dr = {26, 26, 25, 24},
@@ -897,7 +897,7 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_C));
     }
     if ((step & 3) == 2 && psg_ch3_timer == 0) {
-      psg_play_noise(12, 2);
+      psg_play_noise(14, 2);
     }
   } else if (current_bgm == BGM_GAME_ZEN) {
     mel = BGM_ZEN_MEL[step];
@@ -923,7 +923,7 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_D));
     }
     if ((step & 3) == 2 && psg_ch3_timer == 0) {
-      psg_play_noise(13, 2);
+      psg_play_noise(14, 2);
     }
   } else if (current_bgm == BGM_GAME_SWING) {
     mel = BGM_SWING_MEL[step];
@@ -936,7 +936,7 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_E));
     }
     if ((step & 1) == 1 && psg_ch3_timer == 0) {
-      psg_play_noise(12, 2);
+      psg_play_noise(14, 2);
     }
   } else if (current_bgm == BGM_GAME_BLITZ) {
     mel = BGM_BLITZ_MEL[step];
@@ -949,7 +949,7 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_E));
     }
     if ((step & 1) == 1 && psg_ch3_timer == 0) {
-      psg_play_noise(12, 2);
+      psg_play_noise(14, 2);
     }
   } else if (current_bgm == BGM_RIVAL_NYX) {
     mel = BGM_NYX_MEL[step];
@@ -962,7 +962,7 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_E));
     }
     if ((step & 1) == 1 && psg_ch3_timer == 0) {
-      psg_play_noise(12, 2);
+      psg_play_noise(14, 2);
     }
   } else if (current_bgm == BGM_RIVAL_BOSS) {
     mel = BGM_BOSS_MEL[step];
@@ -975,7 +975,7 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_D));
     }
     if ((step & 1) == 1 && psg_ch3_timer == 0) {
-      psg_play_noise(11, 2);
+      psg_play_noise(13, 2);
     }
   } else {
     mel = BGM_HURRY_MEL[step];
@@ -987,7 +987,7 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_E));
     }
     if (psg_ch3_timer == 0) {
-      psg_play_noise(11, 2);
+      psg_play_noise(13, 2);
     }
   }
 
