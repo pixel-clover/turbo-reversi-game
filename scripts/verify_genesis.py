@@ -29,14 +29,14 @@ def resolve_core_path() -> Path | None:
     return None
 
 RETRO_DEVICE_JOYPAD = 1
-RETRO_JOYPAD_B = 0      # Genesis A
+RETRO_JOYPAD_GEN_B = 0  # Libretro B -> Genesis B
+RETRO_JOYPAD_GEN_A = 1  # Libretro Y -> Genesis A
 RETRO_JOYPAD_START = 3  # Genesis Start
 RETRO_JOYPAD_UP = 4     # Genesis Up
 RETRO_JOYPAD_DOWN = 5   # Genesis Down
 RETRO_JOYPAD_LEFT = 6   # Genesis Left
 RETRO_JOYPAD_RIGHT = 7  # Genesis Right
-RETRO_JOYPAD_A = 8      # Genesis B
-RETRO_JOYPAD_X = 9      # Genesis C
+RETRO_JOYPAD_GEN_C = 8  # Libretro A -> Genesis C
 
 RETRO_PIXEL_0RGB1555 = 0
 RETRO_PIXEL_XRGB8888 = 1
@@ -249,13 +249,13 @@ def main() -> int:
     f_board = save_snap("02_theme_peacock.png")
     assert f_board != f_vs, "Did not transition from VS Screen to Board!"
 
-    # 3. Coach Hint (Gen C = RETRO_JOYPAD_X) -> capture sparkle + COACH!
-    tap(RETRO_JOYPAD_X, wait=6)
+    # 3. Coach Hint (Gen C) -> capture sparkle + COACH!
+    tap(RETRO_JOYPAD_GEN_C, wait=6)
     f_coach = save_snap("03_coach_hint.png")
     assert f_coach != f_board, "Coach hint did not appear!"
 
-    # 4. Place disc (Gen A = RETRO_JOYPAD_B) -> wait for CPU turn
-    run_frames(3, {RETRO_JOYPAD_B})
+    # 4. Place disc (Gen A) -> wait for CPU turn
+    run_frames(3, {RETRO_JOYPAD_GEN_A})
     run_frames(85)
     f_ai = save_snap("04_after_ai_turn.png")
     assert f_ai != f_coach, "CPU did not complete its turn!"
@@ -299,69 +299,98 @@ def main() -> int:
     f_vermilion = save_snap("07_theme_vermilion.png")
     assert f_vermilion != f_midnight, "Vermilion theme did not apply!"
 
-    # 8. Return to Title (Start -> Up x1 -> A), switch Mode to PUZZLES (Right x2), start Puzzle 1
+    # 8. Return to Title (Start -> Up x1 -> Gen A), switch Mode to PUZZLES (Right x2), start Puzzle 0
     tap(RETRO_JOYPAD_START, wait=6)
     tap(RETRO_JOYPAD_UP, wait=4)
-    tap(RETRO_JOYPAD_B, wait=40)
+    tap(RETRO_JOYPAD_GEN_A, wait=40)
     tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_START, wait=40)
-    save_snap("08_puzzle_mode.png")
+    f_puz_start = save_snap("08_puzzle_mode.png")
 
-    # 9. Return to Title -> ARCADE (Right x1 from PUZZLES) -> skip VS -> activate SHIELD on E4
-    tap(RETRO_JOYPAD_START, wait=6)
-    tap(RETRO_JOYPAD_UP, wait=4)
-    tap(RETRO_JOYPAD_B, wait=40)
+    # 8b. Solve Puzzle 0 (CORNER TRAP: move cursor from D3 to A1, press Gen A)
+    tap(RETRO_JOYPAD_UP, wait=3)
+    tap(RETRO_JOYPAD_UP, wait=3)
+    tap(RETRO_JOYPAD_LEFT, wait=3)
+    tap(RETRO_JOYPAD_LEFT, wait=3)
+    tap(RETRO_JOYPAD_LEFT, wait=3)
+    run_frames(3, {RETRO_JOYPAD_GEN_A})
+    run_frames(95)
+    f_puz_solved = save_snap("08b_puzzle_solved.png")
+    assert f_puz_solved != f_puz_start, "Puzzle 0 did not complete!"
+
+    # 8c. Enter Instant Replay from Game Over (Gen C), then return to Title (Gen B)
+    tap(RETRO_JOYPAD_GEN_C, wait=35)
+    f_replay = save_snap("08c_replay.png")
+    assert f_replay != f_puz_solved, "Did not enter Instant Replay from Puzzle Game Over!"
+    tap(RETRO_JOYPAD_GEN_B, wait=40)
+
+    # 9. Title (at PUZZLES) -> ARCADE (Right x1) -> skip VS -> activate SHIELD on E4 (Gen C)
     tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_START, wait=55)
     tap(RETRO_JOYPAD_START, wait=40)
     tap(RETRO_JOYPAD_RIGHT, wait=3)
     tap(RETRO_JOYPAD_DOWN, wait=3)
-    tap(RETRO_JOYPAD_X, wait=6)
+    tap(RETRO_JOYPAD_GEN_C, wait=6)
     save_snap("09_arcade_mode.png")
 
     # 10. Return to Title -> GALLERY (Right x3 from ARCADE) -> capture 112x112 portrait gallery
     tap(RETRO_JOYPAD_START, wait=6)
     tap(RETRO_JOYPAD_UP, wait=4)
-    tap(RETRO_JOYPAD_B, wait=40)
+    tap(RETRO_JOYPAD_GEN_A, wait=40)
     for _ in range(3):
         tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_START, wait=40)
     save_snap("10_gallery.png")
 
-    # 11. Back to Title (Gen B = RETRO_JOYPAD_A) -> JUKEBOX (Right x1 from GALLERY) -> capture Sound Test / Jukebox
-    tap(RETRO_JOYPAD_A, wait=40)
+    # 11. Back to Title (Gen B) -> JUKEBOX (Right x1 from GALLERY) -> test BLITZ RUSH + SFX
+    tap(RETRO_JOYPAD_GEN_B, wait=40)
     tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_START, wait=40)
-    tap(RETRO_JOYPAD_RIGHT, wait=10)
+    for _ in range(4):
+        tap(RETRO_JOYPAD_RIGHT, wait=6)
+    tap(RETRO_JOYPAD_DOWN, wait=4)
+    tap(RETRO_JOYPAD_GEN_A, wait=8)
     save_snap("11_jukebox.png")
 
     # 12. Back to Title -> SAVE DATA (Right x1 from JUKEBOX) -> Save Data Manager & 2-step Reset prompt
-    tap(RETRO_JOYPAD_A, wait=40)
+    tap(RETRO_JOYPAD_GEN_B, wait=40)
     tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_START, wait=40)
     save_snap("12_savedata.png")
     tap(RETRO_JOYPAD_DOWN, wait=4)
     tap(RETRO_JOYPAD_DOWN, wait=4)
-    tap(RETRO_JOYPAD_B, wait=6)
+    tap(RETRO_JOYPAD_GEN_A, wait=6)
     save_snap("12b_reset_confirm.png")
-    tap(RETRO_JOYPAD_A, wait=4)
-    tap(RETRO_JOYPAD_A, wait=40)
+    tap(RETRO_JOYPAD_GEN_B, wait=4)
+    tap(RETRO_JOYPAD_GEN_B, wait=40)
 
     # 13. Mid-Match Suspend & Resume: wrap to 1P FREE -> play 1 move -> Pause -> SAVE & QUIT -> CONTINUE -> Resume
     tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_START, wait=55)
     tap(RETRO_JOYPAD_START, wait=40)
-    run_frames(3, {RETRO_JOYPAD_B})
+    run_frames(3, {RETRO_JOYPAD_GEN_A})
     run_frames(85)
     tap(RETRO_JOYPAD_START, wait=6)
     tap(RETRO_JOYPAD_UP, wait=3)
     tap(RETRO_JOYPAD_UP, wait=3)
-    tap(RETRO_JOYPAD_B, wait=40)
+    tap(RETRO_JOYPAD_GEN_A, wait=40)
     f_cont = save_snap("13_title_continue.png")
     tap(RETRO_JOYPAD_START, wait=40)
     f_resumed = save_snap("13b_resumed_match.png")
     assert f_resumed != f_cont, "Did not resume suspended match from CONTINUE!"
+
+    # 13c. Play a move via Coach snap (Gen C x2 -> Gen A) after resume, then Undo (Gen B)
+    tap(RETRO_JOYPAD_GEN_C, wait=4)
+    tap(RETRO_JOYPAD_GEN_C, wait=4)
+    run_frames(3, {RETRO_JOYPAD_GEN_A})
+    run_frames(85)
+    f_resumed_move = save_snap("13c_resumed_move.png")
+    assert f_resumed_move != f_resumed, "Did not play move after resuming match!"
+
+    tap(RETRO_JOYPAD_GEN_B, wait=12)
+    f_after_undo = save_snap("13d_after_undo.png")
+    assert f_after_undo != f_resumed_move, "Undo did not update board after move!"
 
     assert state["audio_nonzero"] > 0, "No non-zero YM2612/PSG audio received from libretro core!"
     assert state["audio_peak"] > 500, f"Audio peak too low: {state['audio_peak']}"

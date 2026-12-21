@@ -144,46 +144,46 @@ void save_load(void) {
   m1 = SRAM_readByte(off++);
   m2 = SRAM_readByte(off++);
   m3 = SRAM_readByte(off++);
-  if (m0 != SAVE_MAGIC_0 || m1 != SAVE_MAGIC_1 || m2 != SAVE_MAGIC_2 ||
-      m3 != SAVE_MAGIC_3) {
+  if (m0 == SAVE_MAGIC_0 && m1 == SAVE_MAGIC_1 && m2 == SAVE_MAGIC_2 &&
+      m3 == SAVE_MAGIC_3) {
+    for (i = 0; i < AI_LEVELS; i++) {
+      saveData.wins[i] = sram_read_u16(off);
+      off += 2;
+      saveData.losses[i] = sram_read_u16(off);
+      off += 2;
+      saveData.draws[i] = sram_read_u16(off);
+      off += 2;
+    }
+    saveData.soundEnabled = SRAM_readByte(off++) ? 1 : 0;
+    saveData.hintsEnabled = SRAM_readByte(off++) ? 1 : 0;
+    saveData.themeIndex = SRAM_readByte(off++);
+    if (saveData.themeIndex >= NUM_THEMES)
+      saveData.themeIndex = 0;
+    saveData.bgmIndex = SRAM_readByte(off++);
+    if (saveData.bgmIndex >= NUM_GAME_BGMS)
+      saveData.bgmIndex = 1;
+    saveData.tourneyCleared = SRAM_readByte(off++) ? 1 : 0;
+    saveData.puzzlesClearedMask = sram_read_u16(off);
+    off += 2;
+    saveData.elo = sram_read_u16(off);
+    off += 2;
+    if (saveData.elo < 800 || saveData.elo > 2400)
+      saveData.elo = 1200;
+    saveData.winStreak = SRAM_readByte(off++);
+    saveData.bestStreak = SRAM_readByte(off++);
+    saveData.unlockedRivalsMask = SRAM_readByte(off++) | 0x03;
+    saveData.discSkin = SRAM_readByte(off++);
+    if (saveData.discSkin >= NUM_DISC_SKINS)
+      saveData.discSkin = 0;
+    stored = sram_read_u16(off);
     SRAM_disable();
-    return;
-  }
-  for (i = 0; i < AI_LEVELS; i++) {
-    saveData.wins[i] = sram_read_u16(off);
-    off += 2;
-    saveData.losses[i] = sram_read_u16(off);
-    off += 2;
-    saveData.draws[i] = sram_read_u16(off);
-    off += 2;
-  }
-  saveData.soundEnabled = SRAM_readByte(off++) ? 1 : 0;
-  saveData.hintsEnabled = SRAM_readByte(off++) ? 1 : 0;
-  saveData.themeIndex = SRAM_readByte(off++);
-  if (saveData.themeIndex >= NUM_THEMES)
-    saveData.themeIndex = 0;
-  saveData.bgmIndex = SRAM_readByte(off++);
-  if (saveData.bgmIndex >= NUM_GAME_BGMS)
-    saveData.bgmIndex = 1;
-  saveData.tourneyCleared = SRAM_readByte(off++) ? 1 : 0;
-  saveData.puzzlesClearedMask = sram_read_u16(off);
-  off += 2;
-  saveData.elo = sram_read_u16(off);
-  off += 2;
-  if (saveData.elo < 800 || saveData.elo > 2400)
-    saveData.elo = 1200;
-  saveData.winStreak = SRAM_readByte(off++);
-  saveData.bestStreak = SRAM_readByte(off++);
-  saveData.unlockedRivalsMask = SRAM_readByte(off++) | 0x03;
-  saveData.discSkin = SRAM_readByte(off++);
-  if (saveData.discSkin >= NUM_DISC_SKINS)
-    saveData.discSkin = 0;
-  stored = sram_read_u16(off);
-  SRAM_disable();
 
-  calc = compute_checksum(&saveData);
-  if (stored != calc) {
-    save_set_defaults();
+    calc = compute_checksum(&saveData);
+    if (stored != calc) {
+      save_set_defaults();
+    }
+  } else {
+    SRAM_disable();
   }
 
   suspendValid = FALSE;
@@ -267,7 +267,8 @@ void save_record_match(u8 aiLevel, s8 outcome) {
   saveData.elo = (u16)newElo;
 
   if (outcome > 0) {
-    saveData.winStreak++;
+    if (saveData.winStreak < 255)
+      saveData.winStreak++;
     if (saveData.winStreak > saveData.bestStreak) {
       saveData.bestStreak = saveData.winStreak;
     }

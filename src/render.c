@@ -281,7 +281,8 @@ static void format_timer(char *buf, u32 frames) {
   if (gGame.timeOpt == TIME_NONE || gGame.gameMode == GMODE_PUZZLE) {
     sprintf(buf, "--:--");
   } else {
-    u32 totalSec = (frames + 59) / 60;
+    u32 fps = (u32)reversi_fps();
+    u32 totalSec = (frames + fps - 1) / fps;
     u32 min = totalSec / 60;
     u32 sec = totalSec % 60;
     sprintf(buf, "%02lu:%02lu", (unsigned long)min, (unsigned long)sec);
@@ -306,7 +307,7 @@ static void draw_hud(void) {
   format_timer(tbuf, gGame.timeFrames[CELL_BLACK]);
   VDP_setTextPalette((gGame.timeOpt != TIME_NONE &&
                       gGame.gameMode != GMODE_PUZZLE &&
-                      gGame.timeFrames[CELL_BLACK] <= 30 * 60)
+                      gGame.timeFrames[CELL_BLACK] <= 30UL * (u32)reversi_fps())
                          ? PAL2
                          : PAL0);
   VDP_drawTextBGFill(BG_A, tbuf, 31, 5, 7);
@@ -319,7 +320,7 @@ static void draw_hud(void) {
   format_timer(tbuf, gGame.timeFrames[CELL_WHITE]);
   VDP_setTextPalette((gGame.timeOpt != TIME_NONE &&
                       gGame.gameMode != GMODE_PUZZLE &&
-                      gGame.timeFrames[CELL_WHITE] <= 30 * 60)
+                      gGame.timeFrames[CELL_WHITE] <= 30UL * (u32)reversi_fps())
                          ? PAL2
                          : PAL0);
   VDP_drawTextBGFill(BG_A, tbuf, 31, 8, 7);
@@ -490,7 +491,7 @@ static void draw_hud(void) {
       break;
     }
     VDP_setTextPalette(stPal);
-    VDP_drawTextBGFill(BG_A, st, 28, 21, 10);
+    VDP_drawTextBGFill(BG_A, st, 28, 21, 11);
   } else if (gGame.screen == SMODE_PLAYING && reversi_is_human_turn() &&
              !gGame.animatingFlips) {
     u8 pos = (u8)((gGame.cursorRow << 3) | gGame.cursorCol);
@@ -508,13 +509,13 @@ static void draw_hud(void) {
       VDP_setTextPalette(PAL0);
       sprintf(buf, "YOUR TURN ");
     }
-    VDP_drawTextBGFill(BG_A, buf, 28, 21, 10);
+    VDP_drawTextBGFill(BG_A, buf, 28, 21, 11);
   } else if (gGame.screen == SMODE_PAUSED) {
     VDP_setTextPalette(PAL3);
-    VDP_drawTextBGFill(BG_A, "PAUSED    ", 28, 21, 10);
+    VDP_drawTextBGFill(BG_A, "PAUSED    ", 28, 21, 11);
   } else {
     VDP_setTextPalette(PAL3);
-    VDP_drawTextBGFill(BG_A, "CPU THINK", 28, 21, 10);
+    VDP_drawTextBGFill(BG_A, "CPU THINK", 28, 21, 11);
   }
 
   /* Footer rows 23..25 */
@@ -525,32 +526,32 @@ static void draw_hud(void) {
                                                          : "SMSH";
     VDP_setTextPalette(gGame.skillUsed ? PAL2 : PAL3);
     sprintf(buf, "SKL:%s %s", sk, gGame.skillUsed ? "--" : "OK");
-    VDP_drawTextBGFill(BG_A, buf, 28, 23, 10);
+    VDP_drawTextBGFill(BG_A, buf, 28, 23, 11);
     VDP_setTextPalette(PAL0);
     VDP_drawTextBGFill(BG_A, "A:PUT B:UN", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "C:SKL ST:M", 28, 25, 10);
   } else if (gGame.gameMode == GMODE_PUZZLE) {
     VDP_setTextPalette(PAL3);
     sprintf(buf, "MOVES:%2u", gGame.puzzleMovesLeft);
-    VDP_drawTextBGFill(BG_A, buf, 28, 23, 10);
+    VDP_drawTextBGFill(BG_A, buf, 28, 23, 11);
     VDP_setTextPalette(PAL0);
     VDP_drawTextBGFill(BG_A, "A:PUT C:AI", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "ST:PAUSE", 28, 25, 10);
   } else if (gGame.gameMode == GMODE_DEMO) {
     VDP_setTextPalette(PAL3);
-    VDP_drawTextBGFill(BG_A, "DEMO MODE", 28, 23, 10);
+    VDP_drawTextBGFill(BG_A, "DEMO MODE", 28, 23, 11);
     VDP_setTextPalette(PAL0);
     VDP_drawTextBGFill(BG_A, "CPU VS CPU", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "ANY:TITLE", 28, 25, 10);
   } else if (gGame.gameMode == GMODE_2P) {
     VDP_setTextPalette(PAL3);
-    VDP_drawTextBGFill(BG_A, "2P LOCAL", 28, 23, 10);
+    VDP_drawTextBGFill(BG_A, "2P LOCAL", 28, 23, 11);
     VDP_setTextPalette(PAL0);
     VDP_drawTextBGFill(BG_A, "A:PUT B:UN", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "C:AI ST:MN", 28, 25, 10);
   } else {
     sprintf(buf, "ELO:%4u", saveData.elo);
-    VDP_drawTextBGFill(BG_A, buf, 28, 23, 10);
+    VDP_drawTextBGFill(BG_A, buf, 28, 23, 11);
     VDP_drawTextBGFill(BG_A, "A:PUT B:UN", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "C:AI ST:MN", 28, 25, 10);
   }
@@ -909,9 +910,9 @@ static void draw_gallery_screen(void) {
   sprintf(buf, "RIVAL ELO: %-6u", ai_elo(lvl));
   VDP_drawTextBG(BG_A, buf, 19, 9);
 
-  sprintf(buf, "RECORD: %uW-%uL-%uD  ", saveData.wins[galleryIdx],
+  sprintf(buf, "RECORD: %uW-%uL-%uD", saveData.wins[galleryIdx],
           saveData.losses[galleryIdx], saveData.draws[galleryIdx]);
-  VDP_drawTextBG(BG_A, buf, 19, 11);
+  VDP_drawTextBGFill(BG_A, buf, 19, 11, 18);
 
   if (unlocked) {
     VDP_setTextPalette(PAL3);
@@ -936,12 +937,14 @@ static void draw_gallery_screen(void) {
 
 static void draw_jukebox_screen(void) {
   char buf[34];
-  static const char *const BGM_LABELS[5] = {
-      "TITLE LOUNGE (136)", "ZEN BALLAD (94)", "BOSSA JAZZ (115)",
-      "SWING JAZZ (150)", "BLITZ HURRY (214)"};
-  static const char *const SFX_LABELS[6] = {"STONE CLACK",     "FLIP MARIMBA",
-                                            "CORNER BRASS",    "COACH CHIME",
-                                            "VICTORY FANFARE", "INVALID BUZZ"};
+  static const char *const BGM_LABELS[6] = {
+      "TITLE LOUNGE (136)", "ZEN BALLAD (94)",  "BOSSA JAZZ (115)",
+      "SWING JAZZ (150)",   "BLITZ RUSH (214)", "HURRY TENSION"};
+  static const char *const SFX_LABELS[13] = {
+      "CURSOR TICK", "STONE CLACK",     "FLIP MARIMBA",   "CORNER BRASS",
+      "COACH CHIME", "INVALID BUZZ",    "TURN PASS",      "UNDO STEP",
+      "HURRY ALERT", "VICTORY FANFARE", "DEFEAT CADENCE", "MENU SELECT",
+      "CLOVER CHIME"};
   u8 i;
 
   if (menuDirty) {
@@ -950,15 +953,18 @@ static void draw_jukebox_screen(void) {
     VDP_drawTextBG(BG_A, "== SOUND TEST / JUKEBOX ==", 7, 4);
 
     VDP_setTextPalette(PAL0);
-    VDP_drawTextBG(BG_A, "BGM TRACK (L/R):", 6, 7);
+    sprintf(buf, "BGM TRACK (L/R) %u/6:", (unsigned)((jukeboxBgmIdx % 6) + 1));
+    VDP_drawTextBGFill(BG_A, buf, 6, 7, 28);
     VDP_setTextPalette(PAL3);
-    sprintf(buf, "< %-18s >", BGM_LABELS[jukeboxBgmIdx % 5]);
+    sprintf(buf, "< %-18s >", BGM_LABELS[jukeboxBgmIdx % 6]);
     VDP_drawTextBGFill(BG_A, buf, 6, 9, 28);
 
     VDP_setTextPalette(PAL0);
-    VDP_drawTextBG(BG_A, "SFX TEST (U/D):", 6, 12);
+    sprintf(buf,
+            "SFX TEST (U/D) %02u/13:", (unsigned)((jukeboxSfxIdx % 13) + 1));
+    VDP_drawTextBGFill(BG_A, buf, 6, 12, 28);
     VDP_setTextPalette(PAL3);
-    sprintf(buf, "< %-18s >", SFX_LABELS[jukeboxSfxIdx % 6]);
+    sprintf(buf, "< %-18s >", SFX_LABELS[jukeboxSfxIdx % 13]);
     VDP_drawTextBGFill(BG_A, buf, 6, 14, 28);
 
     VDP_setTextPalette(PAL2);
@@ -1032,7 +1038,7 @@ static void draw_savedata_screen(void) {
                        : (sm == GMODE_ARCADE) ? "ARC"
                        : (sm == GMODE_2P)     ? "2P"
                                               : "1P";
-    sprintf(buf, "SUSPEND: %s LV%u  BLK%02u-WHT%02u", mTag, sl, sb, sw);
+    sprintf(buf, "SUSPEND: %s LV%u BLK%02u-WHT%02u", mTag, sl, sb, sw);
   } else {
     sprintf(buf, "SUSPEND: NONE");
   }

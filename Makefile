@@ -1,4 +1,4 @@
-.PHONY: help all assets rom test lint format play play-retroarch clean setup-hooks test-hooks
+.PHONY: help all assets rom unit-test test lint format play play-retroarch clean setup-hooks test-hooks
 
 SGDK_IMAGE ?= ghcr.io/stephane-d/sgdk:latest
 ROM_OUT := out/turbo-reversi.smd
@@ -7,7 +7,7 @@ LIBRETRO_CORE ?= $(firstword $(wildcard \
 	/usr/lib/libretro/genesis_plus_gx_libretro.so \
 	/usr/lib/x86_64-linux-gnu/libretro/genesis_plus_gx_libretro.so \
 	$(HOME)/.config/retroarch/cores/genesis_plus_gx_libretro.so))
-C_SOURCES := $(wildcard src/*.c src/*.h src/boot/rom_head.c)
+C_SOURCES := $(wildcard src/*.c src/*.h src/boot/rom_head.c tests/*.c tests/stub/*.h)
 
 .DEFAULT_GOAL := help
 
@@ -23,11 +23,19 @@ rom: ## Compile the Genesis ROM (with Dockerized SGDK)
 	@docker run --rm --user $$(id -u):$$(id -g) -e HOME=/tmp -v "$$(pwd):/src" -w /src $(SGDK_IMAGE)
 	@cp out/rom.bin $(ROM_OUT)
 
-test: all ## Build the ROM and run headless verification
+unit-test: ## Run host C unit/regression tests and Python asset tests
+	@mkdir -p out
+	@gcc -Wall -Wextra -Werror -std=c99 -O2 -fstack-protector-strong \
+		-Itests/stub -Isrc tests/test_game.c src/reversi.c src/ai.c src/puzzles.c src/save.c \
+		-o out/test_game
+	@./out/test_game
+	@python3 -m unittest discover -s tests -p "test_*.py" -v
+
+test: unit-test all ## Run unit tests, build the ROM, and run headless verification
 	@LIBRETRO_CORE="$(LIBRETRO_CORE)" python3 scripts/verify_genesis.py
 
 lint: ## Run linter checks
-	@ruff check --isolated --select E4,E7,E9,F scripts
+	@ruff check --isolated --select E4,E7,E9,F scripts tests
 	@clang-format --dry-run --Werror $(C_SOURCES)
 	@cppcheck --enable=warning,performance,portability --error-exitcode=1 \
 		--suppress=missingIncludeSystem --suppress=missingInclude --inline-suppr \

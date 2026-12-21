@@ -19,7 +19,7 @@ jobs:
   release:
     name: Build and publish ROM release
     runs-on: ubuntu-latest
-    needs: [call_tests, call_lints]
+    needs: [ call_tests, call_lints ]
     if: success()
 
     permissions:

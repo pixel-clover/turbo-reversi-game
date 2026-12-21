@@ -104,6 +104,9 @@ typedef struct {
   u8 currentPlayer;
   u8 lastMove;
   u32 timeFrames[3];
+  bool skillUsed;
+  u8 shieldPos;
+  u8 shieldOwner;
   bool valid;
 } UndoSnapshot;
 
@@ -202,5 +205,6 @@ bool reversi_is_human_turn(void);
 bool reversi_suspend_match(void);
 bool reversi_resume_match(void);
 u8 reversi_active_ai_level(void);
+u16 reversi_fps(void);
 
 #endif /* REVERSI_H */
