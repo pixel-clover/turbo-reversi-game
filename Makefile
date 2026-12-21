@@ -1,9 +1,10 @@
-.PHONY: help all assets rom test lint play play-retroarch clean setup-hooks test-hooks
+.PHONY: help all assets rom test lint format play play-retroarch clean setup-hooks test-hooks
 
 SGDK_IMAGE ?= ghcr.io/stephane-d/sgdk:latest
 ROM_OUT := out/turbo-reversi.md
 EMU ?= blastem
 LIBRETRO_CORE ?= /usr/lib/libretro/genesis_plus_gx_libretro.so
+C_SOURCES := $(wildcard src/*.c src/*.h src/boot/rom_head.c)
 
 .DEFAULT_GOAL := help
 
@@ -24,6 +25,13 @@ test: all ## Build the ROM and run headless verification
 
 lint: ## Run linter checks
 	ruff check --isolated --select E4,E7,E9,F tools scripts
+	clang-format --dry-run --Werror $(C_SOURCES)
+	cppcheck --enable=warning,performance,portability --error-exitcode=1 \
+		--suppress=missingIncludeSystem --suppress=missingInclude --inline-suppr \
+		-I src src/
+
+format: ## Format C source files with clang-format
+	clang-format -i $(C_SOURCES)
 
 play: all ## Build and launch the ROM in BlastEm (or $(EMU))
 	$(EMU) $(ROM_OUT)

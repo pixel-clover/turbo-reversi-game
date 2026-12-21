@@ -380,7 +380,8 @@ static void draw_hud(void) {
   /* Row 19: Opponent / Puzzle / Mode header */
   VDP_setTextPalette(PAL0);
   if (gGame.gameMode == GMODE_PUZZLE) {
-    sprintf(buf, "PUZ %02u/%02u", gGame.puzzleIndex + 1, NUM_PUZZLES);
+    sprintf(buf, "PUZ %02u/%02u", (unsigned)(gGame.puzzleIndex + 1),
+            (unsigned)NUM_PUZZLES);
     VDP_drawTextBGFill(BG_A, buf, 28, 19, 10);
     VDP_setTextPalette(PAL3);
     sprintf(buf, "%-10s", gPuzzles[gGame.puzzleIndex].goalDesc);

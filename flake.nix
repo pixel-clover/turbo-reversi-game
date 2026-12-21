@@ -39,6 +39,7 @@
               pkgs.uv
               pkgs.ruff
               pkgs.clang-tools
+              pkgs.cppcheck
             ]
             ++ pkgs.lib.optional hasBlastem pkgs.blastem
             ++ pkgs.lib.optional hasRetroarch pkgs.retroarch-bare
