@@ -3,9 +3,10 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    nix-gl-host.url = "github:numtide/nix-gl-host";
   };
 
-  outputs = { nixpkgs, ... }:
+  outputs = { nixpkgs, nix-gl-host, ... }:
     let
       supportedSystems = [
         "x86_64-linux"
@@ -109,6 +110,32 @@
           hasSandopolis = builtins.hasAttr system sandopolisAssets;
           sandopolisPkg = mkSandopolis pkgs system;
 
+          nixglhostPkg =
+            if pkgs.stdenv.hostPlatform.isLinux && builtins.hasAttr system nix-gl-host.packages then
+              nix-gl-host.packages.${system}.default
+            else
+              null;
+
+          wrapGl = name: pkg: extraEnv:
+            if nixglhostPkg == null then
+              pkg
+            else
+              pkgs.writeShellScriptBin name ''
+                ${extraEnv}
+                if [ ! -e /etc/NIXOS ]; then
+                  exec "${nixglhostPkg}/bin/nixglhost" "${pkg}/bin/${name}" "$@"
+                fi
+                exec "${pkg}/bin/${name}" "$@"
+              '';
+
+          blastemPkg = wrapGl "blastem" pkgs.blastem ''
+            if [ -n "''${WAYLAND_DISPLAY:-}" ] && [ -z "''${SDL_VIDEODRIVER:-}" ]; then
+              export SDL_VIDEODRIVER=wayland
+            fi
+          '';
+          retroarchPkg = wrapGl "retroarch" pkgs.retroarch-bare "";
+          sandopolisWrapped = wrapGl "sandopolis" sandopolisPkg "";
+
           basePackages = [
             pythonEnv
             pkgs.gnumake
@@ -119,8 +146,8 @@
             pkgs.clang-tools
             pkgs.cppcheck
           ]
-          ++ pkgs.lib.optional hasBlastem pkgs.blastem
-          ++ pkgs.lib.optional hasRetroarch pkgs.retroarch-bare
+          ++ pkgs.lib.optional hasBlastem blastemPkg
+          ++ pkgs.lib.optional hasRetroarch retroarchPkg
           ++ pkgs.lib.optional hasGenesisCore pkgs.libretro.genesis-plus-gx;
 
           baseShellHook =
@@ -129,7 +156,7 @@
             ''
             + ''
               echo "Turbo Reversi dev shell"
-              echo "Common commands (Docker is required on the host for `make rom`):"
+              echo "Common commands (Docker is required on the host for 'make rom'):"
               echo "  make all             # regenerate assets and build ROM"
               echo "  make assets          # regenerate 4bpp indexed assets"
               echo "  make rom             # compile ROM with Dockerized SGDK"
@@ -148,7 +175,7 @@
         }
         // pkgs.lib.optionalAttrs hasSandopolis {
           sandopolis = pkgs.mkShell {
-            packages = basePackages ++ [ sandopolisPkg ];
+            packages = basePackages ++ [ sandopolisWrapped ];
             shellHook = baseShellHook + ''
               export EMU=sandopolis
               echo "  EMU=sandopolis       # Sandopolis emulator enabled for make play"
