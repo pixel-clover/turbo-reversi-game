@@ -436,6 +436,8 @@ static void handle_savedata(u16 just) {
   if (saveResetConfirm) {
     if (just & BUTTON_A) {
       save_reset_all();
+      if (gGame.aiLevel > 4)
+        gGame.aiLevel = 4;
       audio_set_enabled(TRUE);
       render_apply_theme();
       audio_set_bgm(BGM_TITLE);

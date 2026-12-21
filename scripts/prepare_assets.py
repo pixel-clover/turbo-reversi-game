@@ -1026,12 +1026,14 @@ def quantize_portrait(
         # Reserve 1 slot for crisp near-black anime outline (0, 0, 36)
         q_colors = max(2, n_colors - 1)
         q = im.quantize(colors=q_colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-        raw_pal = q.getpalette()[: q_colors * 3]
+        raw_pal = q.getpalette() or []
         pal: list[tuple[int, int, int]] = [(0, 0, 0), (0, 0, 36)]
-        for i in range(q_colors):
+        for i in range(min(q_colors, len(raw_pal) // 3)):
             rgb = (raw_pal[i * 3], raw_pal[i * 3 + 1], raw_pal[i * 3 + 2])
             pal.append(snap_9bit(rgb))
         if fixed_tail:
+            while len(pal) < 16 - len(fixed_tail):
+                pal.append((0, 0, 0))
             pal.extend(fixed_tail)
         while len(pal) < 16:
             pal.append((0, 0, 0))
@@ -1050,12 +1052,14 @@ def quantize_portrait(
 
     # For 48x48 HUD portraits, use all n_colors MEDIANCUT slots to preserve facial detail & outfit hue
     q = im.quantize(colors=n_colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    raw_pal = q.getpalette()[: n_colors * 3]
+    raw_pal = q.getpalette() or []
     pal = [(0, 0, 0)]
-    for i in range(n_colors):
+    for i in range(min(n_colors, len(raw_pal) // 3)):
         rgb = (raw_pal[i * 3], raw_pal[i * 3 + 1], raw_pal[i * 3 + 2])
         pal.append(snap_9bit(rgb))
     if fixed_tail:
+        while len(pal) < 16 - len(fixed_tail):
+            pal.append((0, 0, 0))
         pal.extend(fixed_tail)
     while len(pal) < 16:
         pal.append((0, 0, 0))

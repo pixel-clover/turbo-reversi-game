@@ -122,22 +122,31 @@ static const BookLine OPENING_BOOK[] = {
     /* Diagonal / Tiger / Rose / Buffalo / Heath */
     {6, {P('D', 3), P('C', 3), P('C', 4), P('C', 5), P('B', 4), P('D', 2)}},
     {6, {P('D', 3), P('C', 3), P('C', 4), P('C', 5), P('F', 6), P('E', 3)}},
-    {6, {P('D', 3), P('C', 5), P('F', 6), P('F', 5), P('E', 6), P('C', 4)}},
+    {6, {P('D', 3), P('C', 5), P('F', 6), P('F', 5), P('E', 6), P('E', 3)}},
     {6, {P('D', 3), P('C', 5), P('F', 6), P('E', 3), P('C', 3), P('F', 5)}},
     {6, {P('D', 3), P('C', 5), P('D', 6), P('E', 3), P('F', 4), P('C', 3)}},
     {6, {P('D', 3), P('E', 3), P('F', 4), P('C', 5), P('E', 6), P('F', 5)}},
     {5, {P('D', 3), P('C', 5), P('E', 6), P('F', 5), P('C', 4), 0}},
-    {5, {P('D', 3), P('C', 3), P('D', 2), P('C', 4), P('B', 3), 0}},
-    {4, {P('D', 3), P('C', 5), P('F', 4), P('F', 5), 0, 0}},
-    {4, {P('D', 3), P('C', 3), P('E', 3), P('F', 4), 0, 0}}};
+    {5, {P('D', 3), P('C', 3), P('C', 4), P('E', 3), P('F', 5), 0}},
+    {5, {P('D', 3), P('C', 5), P('D', 6), P('E', 3), P('B', 4), 0}},
+    {4, {P('D', 3), P('C', 3), P('E', 6), P('F', 4), 0, 0}}};
 
 static u8 ai_book_lookup(const u8 *b, u8 player, const u8 *histPos,
                          u8 histLen) {
   u8 sym = 0;
   u8 i, k;
   u8 first;
+  u8 discs = 0;
 
   if (histLen == 0 || histLen > 5 || histPos == NULL)
+    return 255;
+  for (i = 0; i < BOARD_SIZE; i++) {
+    if (b[i] == CELL_BLOCKED)
+      return 255;
+    if (b[i] == CELL_BLACK || b[i] == CELL_WHITE)
+      discs++;
+  }
+  if (discs != (u8)(4 + histLen))
     return 255;
   first = histPos[0];
   if (first == P('D', 3))
@@ -245,7 +254,7 @@ static void sort_moves(u8 *moves, u8 count) {
 
 static s32 alphabeta(const u8 *b, u8 player, u8 rootPlayer, u8 depth, s32 alpha,
                      s32 beta, bool endgame, bool shogun, bool fastEval) {
-  u8 moves[32];
+  u8 moves[BOARD_SIZE];
   u8 cnt;
   u8 i;
 
@@ -309,7 +318,7 @@ static s32 alphabeta(const u8 *b, u8 player, u8 rootPlayer, u8 depth, s32 alpha,
 
 u8 ai_choose_move(const u8 *b, u8 player, u8 level, const u8 *histPos,
                   u8 histLen, u32 *rngSeed) {
-  u8 moves[32];
+  u8 moves[BOARD_SIZE];
   u8 cnt = reversi_count_legal(b, player, moves);
   u8 empty = 0;
   u8 i;

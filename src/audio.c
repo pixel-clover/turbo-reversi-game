@@ -40,7 +40,7 @@ typedef struct {
 } FmPatch;
 
 /* Operator register offsets for YM2612 channels */
-static const u8 SL_OFF[4] = {0, 4, 8, 12};
+static const u8 SL_OFF[4] = {0, 8, 4, 12};
 
 /* Ch 0: Warm Electric Piano / Rhodes (Alg 5: Op1 modulates Op2,3,4; gentle bell
  * attack) */
@@ -539,7 +539,7 @@ static void psg_play_ch0(u16 freq_hz, u8 env_vol, u8 frames) {
 }
 
 static void psg_play_noise(u8 env_vol, u8 frames) {
-  PSG_setNoise(PSG_NOISE_TYPE_WHITE, PSG_NOISE_FREQ_TONE3);
+  PSG_setNoise(PSG_NOISE_TYPE_WHITE, PSG_NOISE_FREQ_CLOCK2);
   PSG_setEnvelope(3, env_vol & 0x0F);
   psg_ch3_timer = frames;
 }

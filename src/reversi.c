@@ -13,11 +13,11 @@ static const s8 DIR_DC[8] = {-1, 0, 1, -1, 1, -1, 0, 1};
 static const u8 XOT_OPENINGS[8][4] = {
     {19, 18, 26, 20}, /* D3 C3 C4 E3 */
     {19, 34, 45, 20}, /* D3 C5 F6 E3 */
-    {19, 34, 29, 37}, /* D3 C5 F4 F5 */
-    {19, 18, 11, 26}, /* D3 C3 D2 C4 */
-    {26, 18, 19, 11}, /* C4 C3 D3 D2 */
-    {37, 29, 19, 20}, /* F5 F4 D3 E3 */
-    {44, 29, 37, 45}, /* E6 F4 F5 F6 */
+    {19, 34, 43, 20}, /* D3 C5 D6 E3 */
+    {19, 18, 26, 34}, /* D3 C3 C4 C5 */
+    {26, 18, 19, 20}, /* C4 C3 D3 E3 */
+    {37, 29, 20, 43}, /* F5 F4 E3 D6 */
+    {44, 29, 18, 26}, /* E6 F4 C3 C4 */
     {19, 20, 29, 34}  /* D3 E3 F4 C5 */
 };
 
@@ -234,6 +234,13 @@ static void finish_game(bool timeExpired, u8 loserColor) {
   audio_set_bgm(BGM_NONE);
 
   if (gGame.gameMode == GMODE_PUZZLE) {
+    if (gPuzzles[gGame.puzzleIndex].goalType == PGOAL_WIN &&
+        (!has_empty_cells() ||
+         (gGame.legalCount == 0 &&
+          reversi_count_legal(gGame.board, opponent_of(gGame.currentPlayer),
+                              NULL) == 0))) {
+      gGame.puzzleSolved = (gGame.countBlack > gGame.countWhite);
+    }
     if (gGame.puzzleSolved) {
       gGame.winner = CELL_BLACK;
       gGame.winCelebFrames = 45;
@@ -309,6 +316,9 @@ static void push_undo_snapshot(void) {
   s->lastMove = gGame.lastMove;
   s->timeFrames[CELL_BLACK] = gGame.timeFrames[CELL_BLACK];
   s->timeFrames[CELL_WHITE] = gGame.timeFrames[CELL_WHITE];
+  s->skillUsed = gGame.skillUsed;
+  s->shieldPos = gGame.shieldPos;
+  s->shieldOwner = gGame.shieldOwner;
   s->valid = TRUE;
 
   gGame.undoHead = (u8)((gGame.undoHead + 1) % UNDO_STACK_SIZE);
@@ -718,6 +728,9 @@ bool reversi_undo(void) {
   gGame.lastMove = s->lastMove;
   gGame.timeFrames[CELL_BLACK] = s->timeFrames[CELL_BLACK];
   gGame.timeFrames[CELL_WHITE] = s->timeFrames[CELL_WHITE];
+  gGame.skillUsed = s->skillUsed;
+  gGame.shieldPos = s->shieldPos;
+  gGame.shieldOwner = s->shieldOwner;
   s->valid = FALSE;
 
   gGame.aiThinkFrames = 0;
@@ -769,6 +782,8 @@ void reversi_start_replay(void) {
   gGame.replayIndex = 0;
   gGame.replayAuto = TRUE;
   gGame.replayTick = 0;
+  gGame.shieldPos = 255;
+  gGame.shieldOwner = CELL_EMPTY;
   reversi_replay_step(0);
 }
 

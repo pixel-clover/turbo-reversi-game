@@ -104,6 +104,9 @@ typedef struct {
   u8 currentPlayer;
   u8 lastMove;
   u32 timeFrames[3];
+  bool skillUsed;
+  u8 shieldPos;
+  u8 shieldOwner;
   bool valid;
 } UndoSnapshot;
 

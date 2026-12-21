@@ -490,7 +490,7 @@ static void draw_hud(void) {
       break;
     }
     VDP_setTextPalette(stPal);
-    VDP_drawTextBGFill(BG_A, st, 28, 21, 10);
+    VDP_drawTextBGFill(BG_A, st, 28, 21, 11);
   } else if (gGame.screen == SMODE_PLAYING && reversi_is_human_turn() &&
              !gGame.animatingFlips) {
     u8 pos = (u8)((gGame.cursorRow << 3) | gGame.cursorCol);
@@ -508,13 +508,13 @@ static void draw_hud(void) {
       VDP_setTextPalette(PAL0);
       sprintf(buf, "YOUR TURN ");
     }
-    VDP_drawTextBGFill(BG_A, buf, 28, 21, 10);
+    VDP_drawTextBGFill(BG_A, buf, 28, 21, 11);
   } else if (gGame.screen == SMODE_PAUSED) {
     VDP_setTextPalette(PAL3);
-    VDP_drawTextBGFill(BG_A, "PAUSED    ", 28, 21, 10);
+    VDP_drawTextBGFill(BG_A, "PAUSED    ", 28, 21, 11);
   } else {
     VDP_setTextPalette(PAL3);
-    VDP_drawTextBGFill(BG_A, "CPU THINK", 28, 21, 10);
+    VDP_drawTextBGFill(BG_A, "CPU THINK", 28, 21, 11);
   }
 
   /* Footer rows 23..25 */
@@ -525,32 +525,32 @@ static void draw_hud(void) {
                                                          : "SMSH";
     VDP_setTextPalette(gGame.skillUsed ? PAL2 : PAL3);
     sprintf(buf, "SKL:%s %s", sk, gGame.skillUsed ? "--" : "OK");
-    VDP_drawTextBGFill(BG_A, buf, 28, 23, 10);
+    VDP_drawTextBGFill(BG_A, buf, 28, 23, 11);
     VDP_setTextPalette(PAL0);
     VDP_drawTextBGFill(BG_A, "A:PUT B:UN", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "C:SKL ST:M", 28, 25, 10);
   } else if (gGame.gameMode == GMODE_PUZZLE) {
     VDP_setTextPalette(PAL3);
     sprintf(buf, "MOVES:%2u", gGame.puzzleMovesLeft);
-    VDP_drawTextBGFill(BG_A, buf, 28, 23, 10);
+    VDP_drawTextBGFill(BG_A, buf, 28, 23, 11);
     VDP_setTextPalette(PAL0);
     VDP_drawTextBGFill(BG_A, "A:PUT C:AI", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "ST:PAUSE", 28, 25, 10);
   } else if (gGame.gameMode == GMODE_DEMO) {
     VDP_setTextPalette(PAL3);
-    VDP_drawTextBGFill(BG_A, "DEMO MODE", 28, 23, 10);
+    VDP_drawTextBGFill(BG_A, "DEMO MODE", 28, 23, 11);
     VDP_setTextPalette(PAL0);
     VDP_drawTextBGFill(BG_A, "CPU VS CPU", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "ANY:TITLE", 28, 25, 10);
   } else if (gGame.gameMode == GMODE_2P) {
     VDP_setTextPalette(PAL3);
-    VDP_drawTextBGFill(BG_A, "2P LOCAL", 28, 23, 10);
+    VDP_drawTextBGFill(BG_A, "2P LOCAL", 28, 23, 11);
     VDP_setTextPalette(PAL0);
     VDP_drawTextBGFill(BG_A, "A:PUT B:UN", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "C:AI ST:MN", 28, 25, 10);
   } else {
     sprintf(buf, "ELO:%4u", saveData.elo);
-    VDP_drawTextBGFill(BG_A, buf, 28, 23, 10);
+    VDP_drawTextBGFill(BG_A, buf, 28, 23, 11);
     VDP_drawTextBGFill(BG_A, "A:PUT B:UN", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "C:AI ST:MN", 28, 25, 10);
   }
@@ -909,9 +909,9 @@ static void draw_gallery_screen(void) {
   sprintf(buf, "RIVAL ELO: %-6u", ai_elo(lvl));
   VDP_drawTextBG(BG_A, buf, 19, 9);
 
-  sprintf(buf, "RECORD: %uW-%uL-%uD  ", saveData.wins[galleryIdx],
+  sprintf(buf, "RECORD: %uW-%uL-%uD", saveData.wins[galleryIdx],
           saveData.losses[galleryIdx], saveData.draws[galleryIdx]);
-  VDP_drawTextBG(BG_A, buf, 19, 11);
+  VDP_drawTextBGFill(BG_A, buf, 19, 11, 18);
 
   if (unlocked) {
     VDP_setTextPalette(PAL3);
@@ -1032,7 +1032,7 @@ static void draw_savedata_screen(void) {
                        : (sm == GMODE_ARCADE) ? "ARC"
                        : (sm == GMODE_2P)     ? "2P"
                                               : "1P";
-    sprintf(buf, "SUSPEND: %s LV%u  BLK%02u-WHT%02u", mTag, sl, sb, sw);
+    sprintf(buf, "SUSPEND: %s LV%u BLK%02u-WHT%02u", mTag, sl, sb, sw);
   } else {
     sprintf(buf, "SUSPEND: NONE");
   }
