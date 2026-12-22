@@ -88,3 +88,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to make a contribution
 
 - The source code is licensed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)).
 - The game assets (like the artwork and portraits) are licensed under CC BY-SA 4.0 (see [LICENSE-ASSETS.md](LICENSE-ASSETS.md)).
+
+### Acknowledgements
+
+* This project uses material and tools from the following projects and resources:
+    * [SGDK](https://github.com/Stephane-D/SGDK) for developing and building the ROM file
+    * [patch-gg/pixelfx](https://github.com/patch-gg/pixelfx) for visual effects
+    * [Genesis Plus GX](https://github.com/ekeeke/Genesis-Plus-GX) to verify the ROM file plays
+    * [DCC skill](https://github.com/habedi/dcc-skill) for selecting the UI color palettes
