@@ -1416,24 +1416,6 @@ void render_frame(void) {
     SPR_setFrame(sprFlips[1], fRight);
     SPR_setVisibility(sprFlips[1], VISIBLE);
 
-    SPR_setPosition(sprFx[0], 14, 14);
-    SPR_setFrame(sprFx[0], (animTick >> 3) & 7);
-    SPR_setVisibility(sprFx[0], VISIBLE);
-
-    SPR_setPosition(sprFx[1], 286, 14);
-    SPR_setFrame(sprFx[1], ((animTick >> 3) + 4) & 7);
-    SPR_setVisibility(sprFx[1], VISIBLE);
-
-    if (saveData.tourneyCleared) {
-      SPR_setPosition(sprFx[2], 62, 50);
-      SPR_setFrame(sprFx[2], ((animTick >> 2) + 2) & 7);
-      SPR_setVisibility(sprFx[2], VISIBLE);
-
-      SPR_setPosition(sprFx[3], 242, 50);
-      SPR_setFrame(sprFx[3], ((animTick >> 2) + 6) & 7);
-      SPR_setVisibility(sprFx[3], VISIBLE);
-    }
-
     SPR_update();
     return;
   }
