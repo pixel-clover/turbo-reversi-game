@@ -1,90 +1,65 @@
 ## Project Roadmap
 
-This document outlines the features implemented in Turbo Reversi and the future goals for the project.
+This document tracks the implemented features and planned work for Turbo Reversi.
 
 > [!IMPORTANT]
 > This roadmap is a work in progress and is subject to change.
 
-### Core Gameplay and Modes
+### Gameplay and Modes
 
-- [x] Standard 8x8 Reversi rules with 8-direction legal move generation, flip previews, forced-pass handling, and game-over detection
-- [x] Single-player mode against CPU rivals with selectable disc color (Black or White)
-- [x] Local 2-player mode with dual-controller support (`JOY_1` and `JOY_2`)
-- [x] 4-stage Tournament ladder unlocking the secret Level 5 boss on completion
-- [x] 16 tactical puzzles across corner-capture, multi-flip swing, and forced-win endgame goals
-- [x] Arcade mode with 3 obstacle-and-bonus board presets (blocked tiles and golden 2x score squares)
-- [x] Three once-per-match Arcade skills (Shield, Swap, and Smash)
-- [x] Standard, XOT (8 balanced 4-move openings), and Handicap starting board options
-- [x] Configurable match clocks (Off, 5 min, 15 min, and 30 min) with 30-second hurry alerts and time-over detection
-- [x] 4-slot undo stack restoring board state, turn order, clocks, and Arcade skill/shield state
-- [x] Full match history recording with post-game instant replay (manual stepping and auto-playback)
-- [x] CPU-vs-CPU Demo attract mode
-- [x] In-game pause menu for match actions, display options, audio toggles, and mid-match suspension
-- [ ] Configurable Arcade match rules (custom skill charges and obstacle density)
+- [x] Standard 8x8 Reversi rules with flip previews, forced passes, and match clocks
+- [x] Single-player mode against five CPU opponents
+- [x] Local 2-player mode with two controllers
+- [x] Four-stage Tournament mode with an unlockable fifth opponent
+- [x] Sixteen tactical puzzles (corner capture, multi-flip, and forced-win goals)
+- [x] Arcade mode with three board presets and three once-per-match skills (Shield, Swap, and Smash)
+- [x] Standard, XOT (eight balanced openings), and Handicap starting positions
+- [x] Four-step undo stack, CPU-vs-CPU demo mode, and in-game pause menu
+- [x] Full match replay with step-by-step playback and post-match move analysis
+- [ ] Custom Arcade rules (skill charge counts and obstacle density)
 
-### Artificial Intelligence and Rivals
+### AI and Rating
 
-- [x] Five distinct CPU rivals (Nyx, Lilith, Morgana, Reina, and unlockable boss Don Ham) with titles, VS quotes, and mood quips
-- [x] Five difficulty tiers spanning randomized greedy play (Level 1), depth-limited alpha-beta search (Levels 2 and 3), and endgame-aware search
-  (Levels 4 and 5)
-- [x] Symmetry-normalized opening book covering 24 classic tournament lines for Levels 3 through 5 with randomized equal-strength replies
-- [x] Positional weight evaluation with mobility scoring and Level 5 corner-adjacency stability bonuses
-- [x] Exact endgame disc-differential solver using transposition tables and iterative deepening (10 empty for Level 4, 12 empty for Level 5)
-- [x] Coach hint system suggesting strong moves on demand during gameplay
-- [x] Dynamic rival mood reactions (Idle, Thinking, Shocked, and Smug) driven by move swings and corner captures
-- [x] Elo rating system (800 to 2400) with five rank tiers (Novice, Club, Expert, Master, and Grandmaster) and win-streak tracking
+- [x] Five difficulty levels from greedy play to alpha-beta search
+- [x] Symmetry-normalized opening book with 24 tournament lines
+- [x] Exact endgame solver (up to 10 empty squares on Level 4 and 12 on Level 5)
+- [x] On-demand Coach move hints
+- [x] Elo rating system (800 to 2400) with five rank tiers and win-streak tracking
 
-### Graphics and Presentation
+### Graphics and UI
 
-- [x] Four 9-bit Sanzo Wada color themes (Peacock, Kyoto Zen, Midnight, and Vermilion)
-- [x] Four selectable disc skins (Classic, Jade, Sakura, and Royal) mirrored onto flip sprites
-- [x] Custom 8x8 shaded bitmap font and automated HUD contrast verification
-- [x] Splash screen, title screen with Elo and champion banner, VS match intro screen, Rival Gallery, Jukebox, and Save Data screens
-- [x] 112x112 rival portraits for VS intros and Gallery (with locked silhouettes) and 48x48 HUD portraits preserving `PAL3[13..15]` gold HUD text
-- [x] Smooth cursor interpolation, placement animations, 3D disc-flip sprite animations, and particle effects (burst, critical, and firework)
-- [x] Screen-shake feedback, move-momentum sparkline, turning-point highlight, and victory celebration sequence
-- [x] Frame-time optimizations caching `BG_B` damask fills, dialog frames, and HUD portrait tilemaps across frames
-- [x] Animated background accents for title and tournament victory screens
-- [ ] Rival portrait facial expression variants tied to mood state during gameplay
+- [x] Four color themes (Peacock, Kyoto Zen, Midnight, and Vermilion) and four disc skins
+- [x] Custom 8x8 bitmap font with contrast checks
+- [x] Rival portraits for match intros, the HUD, and an unlockable Gallery
+- [x] Disc-flip animations, placement effects, screen shake, and victory fireworks
+- [x] Rival mood reactions during matches
+- [ ] Per-mood portrait expressions during gameplay
 
-### Audio Subsystem
+### Audio
 
-- [x] Custom YM2612 FM synthesizer driver with 4-operator patches for electric piano, pad, acoustic bass, vibraphone, percussion, and SFX voices
-- [x] SN76489 PSG sound channel integration for UI clicks, noise accents, and harmonic layers
-- [x] Eight sequenced BGM tracks (Title, Zen, Bossa, Swing, Blitz, Hurry, Nyx Groove, and Don Ham Boss) with per-rival signature themes and
-  automatic low-time hurry switching
-- [x] Thirteen gameplay and UI sound effects covering cursor movement, disc placement, cascading flips, corners, skills, alerts, and fanfares
-- [x] Interactive Jukebox screen covering all 8 BGM tracks and all 13 sound effects
-- [x] Persistent sound toggle and in-match BGM selector
+- [x] Custom YM2612 FM and SN76489 PSG sound driver
+- [x] Eight BGM tracks with per-rival themes and low-time hurry music
+- [x] Thirteen gameplay and UI sound effects
+- [x] Jukebox screen for all music tracks and sound effects
 
-### Save Data and Persistence
+### Hardware, Input, and Saves
 
-- [x] Battery-backed SRAM persistence (`REV4` format) with checksum validation and safe fallback defaults
-- [x] Per-rival win, loss, and draw record tracking alongside Elo, streaks, Tournament clear status, Puzzle bitmask, and Rival Gallery unlocks
-- [x] Persistent user preferences for sound, legal-move hints, theme, BGM track, and disc skin
-- [x] Mid-match suspend and resume (`SUS1` format) storing full board, clocks, Arcade state, and move history with static `SuspendData` allocation
-- [x] Save Data management screen displaying career stats, suspend preview, suspend clearing, and confirmed full reset
-- [x] Multiple suspend slots (3) for keeping separate 1P, Tournament, and 2P matches in progress
-- [x] Saved replay bookmarks (3) for reviewing favorite completed matches after power-off
+- [x] 3-button and 6-button controller support with gameplay shortcuts
+- [x] Sega Mouse support for board aiming
+- [x] NTSC (60 Hz) and PAL (50 Hz) timing compensation for clocks, animations, and music tempo
+- [x] Battery-backed SRAM for stats, preferences, unlocked portraits, and puzzle progress
+- [x] Three suspend slots and three saved replay slots with a Save Data manager
 
-### Build, Testing, and Tooling
+### Build and Testing
 
-- [x] Dockerized SGDK 2.11 build pipeline producing `out/turbo-reversi.smd` with exact Genesis `ROMHeader` fields
-- [x] Deterministic Python asset pipeline (`scripts/prepare_assets.py`) generating 4bpp indexed tiles, sprites, font, and portraits
-- [x] Nix development flake providing toolchain, linters, BlastEm, RetroArch, Genesis Plus GX libretro core, and optional Sandopolis shell
-- [x] Host C unit and regression test suite (`tests/test_game.c`) with mock SRAM verifying rules, AI, puzzles, openings, undo, and persistence
-- [x] Python asset test suite (`tests/test_assets.py`) validating portrait quantization and `PAL3[13..15]` palette preservation
-- [x] Headless libretro verification (`scripts/verify_genesis.py`) checking boot progression, screen captures in `out/verify/`, and audio output
-- [x] Static analysis and formatting checks via `ruff`, `clang-format`, `cppcheck`, and Git pre-commit/pre-push hooks
-- [x] GitHub Actions workflows for linting, testing with screenshot artifact upload, and tagged `.smd`/`.zip`/SHA-256 releases
-- [x] Headless gameplay regression scripts exercising puzzle completion, instant replay, jukebox, and suspend/resume/undo in emulation
+- [x] Dockerized SGDK 2.11 build pipeline and Nix development shell
+- [x] Python asset generator for 4bpp tiles, sprites, font, and portraits
+- [x] Host C unit tests and Python asset tests
+- [x] Headless emulation tests via Genesis Plus GX (libretro)
+- [x] Linting (`ruff`, `clang-format`, and `cppcheck`) and GitHub Actions CI/release workflows
 
 ### Future Goals
 
-- [x] PAL 50 Hz timing compensation for clocks, animation cadence, and music tempo
-- [x] 6-button Sega Genesis controller support with quick shortcuts for Undo, Coach, Hints, Theme, Jukebox, and Replay controls
-- [x] Sega Mouse peripheral support for direct board cursor aiming
-- [ ] Real hardware verification on Sega Genesis and Mega Drive consoles via flash cartridge (NTSC and PAL)
-- [ ] Localization support for additional languages (such as Japanese and European region text)
-- [x] Post-match move analysis highlighting blunders and alternative lines from the replay screen
-- [ ] Link-cable or MegaWiFi online multiplayer exploration
+- [ ] Real hardware verification on NTSC and PAL Sega Genesis and Mega Drive consoles
+- [ ] Additional language localizations
+- [ ] Link-cable or MegaWiFi multiplayer
