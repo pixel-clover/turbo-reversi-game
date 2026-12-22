@@ -18,13 +18,13 @@ See [ROADMAP.md](ROADMAP.md) for the full feature list and planned work.
 
 ### Quickstart
 
-### A. Download the ROM
+#### A. Download the ROM
 
 You can download the ROM from the [latest release](https://github.com/pixel-clover/turbo-reversi-game/releases/latest)
 and play it on your Sega Genesis/Mega Drive emulator of choice
 like [Genesis Plus GX](https://github.com/libretro/genesis-plus-gx) or [Sandopolis](https://github.com/pixel-clover/sandopolis).
 
-### B. Build the ROM from source
+#### B. Build the ROM from source
 
 To follow the steps below, you need to have Git, Docker, and [Nix](https://nixos.org/download/) (with flakes enabled) installed on your machine.
 
@@ -32,20 +32,20 @@ To follow the steps below, you need to have Git, Docker, and [Nix](https://nixos
 > Building the ROM file for the Turbo Reversi game is only supported on Linux and macOS environments.
 
 
-#### B.1 Clone the repository
+##### B.1 Clone the repository
 
 ```shell
 git clone --depth=1 --recursive https://github.com/pixel-clover/turbo-reversi-game.git
 cd turbo-reversi-game
 ```
 
-#### B.2 Set up the Nix environment
+##### B.2 Set up the Nix environment
 
 ```shell
 nix develop path:.
 ```
 
-#### B.3 Build the ROM
+##### B.3 Build the ROM
 
 ```bash
 nix develop path:. -c make rom
@@ -53,7 +53,7 @@ nix develop path:. -c make rom
 # After a successful run an `out/turbo-reversi.smd` file (the ROM file) will be generated.
 ```
 
-#### B.4 Run the game (Optional)
+##### B.4 Run the game (Optional)
 
 ```bash
 nix develop path:. -c make play
@@ -61,7 +61,7 @@ nix develop path:. -c make play
 
 <div align="center">
 
-  <img alt="MicroShell" src="docs/assets/images/turbo-reversi-v0.1.0-ss-1.png" width="100%">
+  <img alt="Turbo Reversi Main Menu" src="docs/assets/images/turbo-reversi-v0.1.0-ss-1.png" width="100%">
 
 </div>
 
