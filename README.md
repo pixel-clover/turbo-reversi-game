@@ -4,7 +4,7 @@
 [![Lints](https://img.shields.io/github/actions/workflow/status/pixel-clover/turbo-reversi-game/lints.yml?label=lints&style=flat&labelColor=282c34&logo=github)](https://github.com/pixel-clover/turbo-reversi-game/actions/workflows/lints.yml)
 [![Code License](https://img.shields.io/badge/code-GPLv3-507ec6?style=flat&labelColor=282c34&logo=open-source-initiative)](https://github.com/pixel-clover/turbo-reversi-game/blob/main/LICENSE)
 [![Asset License](https://img.shields.io/badge/assets-CC%20BY--SA%204.0-507ec6?style=flat&labelColor=282c34&logo=creativecommons)](https://github.com/pixel-clover/turbo-reversi-game/blob/main/LICENSE-ASSETS.md)
-[![Release](https://img.shields.io/github/v/release/pixel-clover/turbo-reversi-game?include_prereleases&label=ROM-release&style=flat&labelColor=282c34&logo=github&sort=semver)](https://github.com/pixel-clover/turbo-reversi-game/releases)
+[![Release](https://img.shields.io/github/v/release/pixel-clover/turbo-reversi-game?include_prereleases&label=ROM%20release&style=flat&labelColor=282c34&logo=github&sort=semver)](https://github.com/pixel-clover/turbo-reversi-game/releases)
 
 ---
 
@@ -53,7 +53,7 @@ nix develop path:.
 ##### B.3 Build the ROM
 
 ```bash
-nix develop path:. -c make rom
+make rom
 
 # After a successful run, an `out/turbo-reversi.smd` file (the ROM file) will be generated
 ```
@@ -61,7 +61,7 @@ nix develop path:. -c make rom
 ##### B.4 Run the game (Optional)
 
 ```bash
-nix develop path:. -c make play
+make play
 ```
 
 <div align="center">
@@ -95,4 +95,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to make a contribution
     * [SGDK](https://github.com/Stephane-D/SGDK) for developing and building the ROM file
     * [patch-gg/pixelfx](https://github.com/patch-gg/pixelfx) for visual effects
     * [Genesis Plus GX](https://github.com/ekeeke/Genesis-Plus-GX) to verify the ROM file plays
-    * [DCC skill](https://github.com/habedi/dcc-skill) for selecting the UI color palettes
+    * [DCC skill](https://github.com/habedi/dcc-skill) for picking the in-game UI color palettes

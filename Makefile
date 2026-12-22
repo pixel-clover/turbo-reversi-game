@@ -1,4 +1,4 @@
-.PHONY: help all assets rom unit-test test lint format play play-retroarch clean setup-hooks test-hooks
+.PHONY: help assets rom unit-test test lint format play play-retroarch clean setup-hooks test-hooks
 
 SGDK_IMAGE ?= ghcr.io/stephane-d/sgdk:latest
 ROM_OUT := out/turbo-reversi.smd
@@ -13,8 +13,6 @@ C_SOURCES := $(wildcard src/*.c src/*.h src/boot/rom_head.c tests/*.c tests/stub
 
 help: ## Show the help messages for all targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' Makefile | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
-
-all: assets rom ## Regenerate assets and build the Genesis ROM
 
 assets: ## Regenerate game assets
 	@python3 scripts/prepare_assets.py
@@ -32,7 +30,7 @@ unit-test: ## Run host C unit/regression tests and Python asset tests
 	@./out/test_game
 	@python3 -m unittest discover -s tests -p "test_*.py" -v
 
-test: unit-test all ## Run unit tests, build the ROM, and run headless verification
+test: unit-test rom ## Run unit tests, build the ROM, and run headless verification
 	@LIBRETRO_CORE="$(LIBRETRO_CORE)" python3 scripts/verify_genesis.py
 
 lint: ## Run linter checks
@@ -45,10 +43,10 @@ lint: ## Run linter checks
 format: ## Format C source files with clang-format
 	@clang-format -i $(C_SOURCES)
 
-play: all ## Build and launch the ROM in BlastEm (or $(EMU))
+play: rom ## Build and launch the ROM in BlastEm (or $(EMU))
 	@$(EMU) $(ROM_OUT)
 
-play-retroarch: all ## Build and launch the ROM in RetroArch
+play-retroarch: rom ## Build and launch the ROM in RetroArch
 	@test -f "$(LIBRETRO_CORE)" || { echo "Missing Genesis libretro core. Set LIBRETRO_CORE=/path/to/genesis_libretro.so" >&2; exit 1; }
 	@retroarch -L "$(LIBRETRO_CORE)" $(ROM_OUT)
 

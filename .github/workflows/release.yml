@@ -41,7 +41,7 @@ jobs:
           restore-prefixes-first-match: nix-${{ runner.os }}-
 
       - name: Build ROM
-        run: nix develop path:. --command make all
+        run: nix develop path:. --command make rom
 
       - name: Package release artifacts
         run: |
