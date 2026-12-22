@@ -4,7 +4,7 @@
 [![Lints](https://img.shields.io/github/actions/workflow/status/pixel-clover/turbo-reversi-game/lints.yml?label=lints&style=flat&labelColor=282c34&logo=github)](https://github.com/pixel-clover/turbo-reversi-game/actions/workflows/lints.yml)
 [![Code License](https://img.shields.io/badge/code-GPLv3-507ec6?style=flat&labelColor=282c34&logo=open-source-initiative)](https://github.com/pixel-clover/turbo-reversi-game/blob/main/LICENSE)
 [![Asset License](https://img.shields.io/badge/assets-CC%20BY--SA%204.0-507ec6?style=flat&labelColor=282c34&logo=creativecommons)](https://github.com/pixel-clover/turbo-reversi-game/blob/main/LICENSE-ASSETS.md)
-[![Release](https://img.shields.io/github/v/release/pixel-clover/turbo-reversi-game?include_prereleases&label=download-ROM&style=flat&labelColor=282c34&logo=github&sort=semver)](https://github.com/pixel-clover/turbo-reversi-game/releases)
+[![Release](https://img.shields.io/github/v/release/pixel-clover/turbo-reversi-game?include_prereleases&label=ROM-release&style=flat&labelColor=282c34&logo=github&sort=semver)](https://github.com/pixel-clover/turbo-reversi-game/releases)
 
 ---
 
@@ -12,10 +12,10 @@ Turbo Reversi is a modern Reversi game for the Sega Genesis/Mega Drive made usin
 
 ### Features
 
-- Support for various play modes including single and two-player, and tournament modes
+- Support for various play modes, including single-player, two-player, and tournament
 - Five opponents with different Elo ratings and play styles
-- Support different color themes and battery-backed SRAM for saving the game states
-- Custom YM2612 FM and PSG soundtrack with eight music tracks, thirteen sound effects
+- Support for different color themes and battery-backed SRAM for saving game state
+- Custom YM2612 FM and PSG soundtrack with eight music tracks and thirteen sound effects
 - Support for 3-button and 6-button controllers, Sega Mouse, and NTSC or PAL timing modes
 
 See [ROADMAP.md](ROADMAP.md) for the full feature list and planned work.
@@ -54,7 +54,7 @@ nix develop path:.
 ```bash
 nix develop path:. -c make rom
 
-# After a successful run an `out/turbo-reversi.smd` file (the ROM file) will be generated.
+# After a successful run, an `out/turbo-reversi.smd` file (the ROM file) will be generated.
 ```
 
 ##### B.4 Run the game (Optional)
