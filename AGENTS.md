@@ -15,7 +15,7 @@ Run `make help` to list build, test, lint, and play targets.
 ## Hardware and Codebase Invariants
 
 - Generated files: do not edit `res/gen/*`, `res/resources.h`, or `out/*` directly. Update `scripts/prepare_assets.py` or `assets/` and run
-  `make all`.
+  `make rom`.
 - Palette slots: `PAL3[13..15]` is reserved for gold HUD text, so 48x48 HUD portraits (`port_sm_0..4`) must use only `PAL3[1..12]`.
 - Frame-time budget: draw `BG_B` damask tiles and dialog borders once when `menuDirty` is set. Track `hudPortraitMapped` separately from
   `loadedHudRival` so `VDP_clearPlane(BG_A, TRUE)` does not blank the 48x48 HUD portrait.

@@ -53,7 +53,7 @@ nix develop path:.
 ##### B.3 Build the ROM
 
 ```bash
-nix develop path:. -c make rom
+make rom
 
 # After a successful run, an `out/turbo-reversi.smd` file (the ROM file) will be generated
 ```
@@ -61,7 +61,7 @@ nix develop path:. -c make rom
 ##### B.4 Run the game (Optional)
 
 ```bash
-nix develop path:. -c make play
+make play
 ```
 
 <div align="center">

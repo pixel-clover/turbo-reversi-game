@@ -158,9 +158,8 @@
             + ''
               echo "Turbo Reversi's development shell"
               echo "Common commands (Docker is needed on the host machine for 'make rom'):"
-              echo "  make all             # Regenerate game assets and build ROM"
               echo "  make assets          # Regenerate game assets"
-              echo "  make rom             # Compile ROM (with Dockerized SGDK)"
+              echo "  make rom             # Regenerate assets and compile ROM (with Dockerized SGDK)"
               echo "  make test            # Build ROM and run headless verification"
               echo "  make lint            # Run linters on C and Python files"
               echo "  make play            # Launch ROM in BlastEm (or \$EMU)"
