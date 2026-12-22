@@ -12,7 +12,11 @@ Turbo Reversi is a modern Reversi game for the Sega Genesis/Mega Drive made usin
 
 ### Features
 
-To be added.
+- Support for various play modes including single and two-player, and tournament modes
+- Five opponents with different Elo ratings and play styles
+- Support different color themes and battery-backed SRAM for saving the game states
+- Custom YM2612 FM and PSG soundtrack with eight music tracks, thirteen sound effects
+- Support for 3-button and 6-button controllers, Sega Mouse, and NTSC or PAL timing modes
 
 See [ROADMAP.md](ROADMAP.md) for the full feature list and planned work.
 
