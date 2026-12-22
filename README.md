@@ -22,18 +22,19 @@ See [ROADMAP.md](ROADMAP.md) for the full feature list and planned work.
 
 ### Quickstart
 
-#### A. Download the pre-built ROM file
+#### A. Download the pre-built ROM
 
-You can download the ROM from the [latest release](https://github.com/pixel-clover/turbo-reversi-game/releases/latest)
+You can download the pre-built ROM file from the [latest release](https://github.com/pixel-clover/turbo-reversi-game/releases/latest)
 and play it on your Sega Genesis/Mega Drive emulator of choice
-like [Genesis Plus GX](https://github.com/libretro/genesis-plus-gx) or [Sandopolis](https://github.com/pixel-clover/sandopolis).
+like [Genesis Plus GX](https://github.com/ekeeke/Genesis-Plus-GX) or [Sandopolis](https://github.com/pixel-clover/sandopolis).
 
 #### B. Build the ROM from source
 
-To follow the steps below, you need to have Git, Docker, and [Nix](https://nixos.org/download/) (with flakes enabled) installed on your machine.
+Or alternatively, you can build the ROM file from source by following steps below.
 
-> [!NOTE]
-> Building the ROM file for the Turbo Reversi game is only supported on Linux and macOS environments.
+> [!IMPORTANT]
+> To follow the steps below, you need to have Git, Docker, and [Nix](https://nixos.org/download/) (with flakes enabled) installed on your machine.
+> Note that building the ROM file for the Turbo Reversi game is only supported on Linux and macOS environments.
 
 
 ##### B.1 Clone the repository
@@ -54,7 +55,7 @@ nix develop path:.
 ```bash
 nix develop path:. -c make rom
 
-# After a successful run, an `out/turbo-reversi.smd` file (the ROM file) will be generated.
+# After a successful run, an `out/turbo-reversi.smd` file (the ROM file) will be generated
 ```
 
 ##### B.4 Run the game (Optional)
