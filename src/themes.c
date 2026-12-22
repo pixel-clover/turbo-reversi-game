@@ -5,7 +5,7 @@
 
 static const ThemeDef gThemes[NUM_THEMES] = {
     /*
-     * 0: PEACOCK — Sanzo Wada #286
+     * 0: PEACOCK -- Sanzo Wada #286
      * Swatches: Burnt Sienna (#ae5224), Orange Yellow (#fcb315),
      *           Peacock Blue (#00939b), Violet Blue (#40456a).
      * Derived shading: deep indigo & seafoam felt steps + ivory text
@@ -117,7 +117,7 @@ static const ThemeDef gThemes[NUM_THEMES] = {
 
 const ThemeDef *themes_get(u8 index) {
   if (index >= NUM_THEMES)
-    index = 0;
+    index = DEFAULT_THEME_INDEX;
   return &gThemes[index];
 }
 

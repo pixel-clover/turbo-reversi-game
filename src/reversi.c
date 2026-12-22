@@ -76,8 +76,15 @@ u8 reversi_active_ai_level(void) {
 static void sync_bgm(void) {
   if (gGame.screen == SMODE_TITLE) {
     audio_set_bgm(BGM_TITLE);
-  } else if (gGame.screen == SMODE_PLAYING || gGame.screen == SMODE_VS) {
-    BgmTrack chosen = audio_game_bgm_track(saveData.bgmIndex);
+  } else if (gGame.screen == SMODE_VS) {
+    if (saveData.bgmIndex == 4) {
+      audio_set_bgm(BGM_NONE);
+    } else {
+      audio_set_bgm(audio_rival_bgm_track(reversi_active_ai_level()));
+    }
+  } else if (gGame.screen == SMODE_PLAYING) {
+    BgmTrack chosen =
+        audio_resolve_game_bgm(saveData.bgmIndex, reversi_active_ai_level());
     if (chosen == BGM_NONE) {
       audio_set_bgm(BGM_NONE);
     } else {
@@ -108,6 +115,9 @@ void reversi_init(void) {
   gGame.coachPos = 255;
   gGame.winner = CELL_EMPTY;
   gGame.boardDirty = TRUE;
+  gGame.replayAnalysisValid = FALSE;
+  gGame.replayBestMove = 255;
+  gGame.replayEvalSwing = 0;
 }
 
 u8 reversi_get_flips(const u8 *b, u8 pos, u8 player, u8 *outFlips) {
@@ -236,7 +246,7 @@ static void finish_game(bool timeExpired, u8 loserColor) {
   u8 winner = CELL_EMPTY;
 
   gGame.screen = SMODE_GAMEOVER;
-  save_suspend_clear();
+  save_suspend_clear_slot(save_default_suspend_slot((u8)gGame.gameMode));
   audio_set_bgm(BGM_NONE);
 
   if (gGame.gameMode == GMODE_PUZZLE) {
@@ -791,6 +801,9 @@ void reversi_start_replay(void) {
   gGame.replayIndex = 0;
   gGame.replayAuto = TRUE;
   gGame.replayTick = 0;
+  gGame.replayAnalysisValid = FALSE;
+  gGame.replayBestMove = 255;
+  gGame.replayEvalSwing = 0;
   gGame.shieldPos = 255;
   gGame.shieldOwner = CELL_EMPTY;
   reversi_replay_step(0);
@@ -804,6 +817,9 @@ void reversi_replay_step(s8 delta) {
   if (next > (s16)gGame.historyLen)
     next = (s16)gGame.historyLen;
   gGame.replayIndex = (u8)next;
+  gGame.replayAnalysisValid = FALSE;
+  gGame.replayBestMove = 255;
+  gGame.replayEvalSwing = 0;
 
   for (i = 0; i < BOARD_SIZE; i++)
     gGame.board[i] = gGame.startBoard[i];
@@ -818,10 +834,32 @@ void reversi_replay_step(s8 delta) {
   refresh_counts_and_legal();
 }
 
+bool reversi_analyze_replay_move(void) {
+  s16 playedSc = 0;
+  s16 bestSc = 0;
+  u8 best;
+  if (gGame.screen != SMODE_REPLAY || gGame.replayIndex >= gGame.historyLen)
+    return FALSE;
+  best = ai_analyze_position(
+      gGame.board, gGame.historyPlayer[gGame.replayIndex],
+      gGame.historyPos[gGame.replayIndex], &playedSc, &bestSc);
+  if (best >= BOARD_SIZE)
+    return FALSE;
+  gGame.replayBestMove = best;
+  gGame.replayEvalSwing = (s16)(bestSc - playedSc);
+  gGame.replayAnalysisValid = TRUE;
+  gGame.replayAuto = FALSE;
+  spawn_fx(best, FX_BURST);
+  audio_play_sfx(SFX_COACH, 0);
+  return TRUE;
+}
+
 static SuspendData suspBuf;
+static ReplayBookmark rplBuf;
 
 bool reversi_suspend_match(void) {
   u8 i;
+  u8 slot;
   if (gGame.animatingFlips || gGame.gameMode > GMODE_2P)
     return FALSE;
 
@@ -856,7 +894,8 @@ bool reversi_suspend_match(void) {
     suspBuf.scoreDiffHist[i] = gGame.scoreDiffHist[i];
   }
 
-  save_suspend_store(&suspBuf);
+  slot = save_default_suspend_slot((u8)gGame.gameMode);
+  save_suspend_store_slot(slot, &suspBuf);
   gGame.gameMode = GMODE_CONTINUE;
   gGame.screen = SMODE_TITLE;
   audio_set_bgm(BGM_TITLE);
@@ -864,9 +903,9 @@ bool reversi_suspend_match(void) {
   return TRUE;
 }
 
-bool reversi_resume_match(void) {
+bool reversi_resume_match_slot(u8 slot) {
   u8 i;
-  if (!save_suspend_load(&suspBuf))
+  if (!save_suspend_load_slot(slot, &suspBuf))
     return FALSE;
 
   gGame.gameMode = (GameMode)suspBuf.gameMode;
@@ -932,6 +971,61 @@ bool reversi_resume_match(void) {
   gGame.screen = SMODE_PLAYING;
   refresh_counts_and_legal();
   sync_bgm();
+  audio_play_sfx(SFX_MENU, 0);
+  return TRUE;
+}
+
+bool reversi_resume_match(void) {
+  return reversi_resume_match_slot(save_suspend_active_slot());
+}
+
+bool reversi_save_replay_bookmark(u8 *outSlot) {
+  u8 i;
+  u8 slot;
+  if (gGame.historyLen == 0)
+    return FALSE;
+  rplBuf.gameMode = (u8)gGame.gameMode;
+  rplBuf.aiLevel = reversi_active_ai_level();
+  rplBuf.humanColor = gGame.humanColor;
+  rplBuf.winner = gGame.winner;
+  rplBuf.countBlack = (u8)gGame.countBlack;
+  rplBuf.countWhite = (u8)gGame.countWhite;
+  rplBuf.bestFlipCount = gGame.bestFlipCount;
+  rplBuf.bestFlipMove = gGame.bestFlipMove;
+  rplBuf.historyLen = gGame.historyLen;
+  for (i = 0; i < BOARD_SIZE; i++) {
+    rplBuf.startBoard[i] = gGame.startBoard[i];
+    rplBuf.historyPos[i] = gGame.historyPos[i];
+    rplBuf.historyPlayer[i] = gGame.historyPlayer[i];
+    rplBuf.scoreDiffHist[i] = gGame.scoreDiffHist[i];
+  }
+  slot = save_replay_next_slot();
+  save_replay_store_slot(slot, &rplBuf);
+  if (outSlot)
+    *outSlot = slot;
+  audio_play_sfx(SFX_CORNER, 0);
+  return TRUE;
+}
+
+bool reversi_load_replay_bookmark(u8 slot) {
+  u8 i;
+  if (!save_replay_load_slot(slot, &rplBuf))
+    return FALSE;
+  gGame.gameMode = (GameMode)rplBuf.gameMode;
+  gGame.aiLevel = rplBuf.aiLevel;
+  gGame.humanColor = rplBuf.humanColor;
+  gGame.winner = rplBuf.winner;
+  gGame.bestFlipCount = rplBuf.bestFlipCount;
+  gGame.bestFlipMove = rplBuf.bestFlipMove;
+  gGame.historyLen = rplBuf.historyLen;
+  for (i = 0; i < BOARD_SIZE; i++) {
+    gGame.startBoard[i] = rplBuf.startBoard[i];
+    gGame.historyPos[i] = rplBuf.historyPos[i];
+    gGame.historyPlayer[i] = rplBuf.historyPlayer[i];
+    gGame.scoreDiffHist[i] = rplBuf.scoreDiffHist[i];
+    gGame.bonusMask[i] = 0;
+  }
+  reversi_start_replay();
   audio_play_sfx(SFX_MENU, 0);
   return TRUE;
 }

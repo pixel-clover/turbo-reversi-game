@@ -2,13 +2,13 @@
 #include "reversi.h"
 
 static const char *const AI_FULL_NAMES[5] = {
-    "LV1 NYX", "LV2 LILITH", "LV3 MORGANA", "LV4 REINA", "LV5 DON HAM"};
+    "LV1 NYX", "LV2 LILITH", "LV3 MORGANA", "LV4 REINA", "LV5 DON AVI"};
 
 static const char *const AI_SHORT_NAMES[5] = {"NYX", "LILITH", "MORGANA",
-                                              "REINA", "DON HAM"};
+                                              "REINA", "DON AVI"};
 
 static const char *const AI_HUD_NAMES[5] = {
-    "LV1 NYX", "LV2 LILITH", "L3 MORGANA", "LV4 REINA", "LV5 DON HAM"};
+    "LV1 NYX", "LV2 LILITH", "L3 MORGANA", "LV4 REINA", "LV5 DON AVI"};
 
 const char *ai_level_name(u8 level) {
   if (level < 1)
@@ -36,7 +36,7 @@ const char *ai_hud_name(u8 level) {
 
 const char *ai_title_name(u8 level) {
   static const char *const TITLES[5] = {
-      "PUNK GOTH", "PASTEL GOTH", "DARK SCHOLAR", "VELVET QUEEN", "SHADE BOSS"};
+      "ACE", "BOARD TRICKSTER", "THE TACTICIAN", "THE QUEEN", "TOP BOSS"};
   if (level < 1)
     level = 1;
   if (level > 5)
@@ -55,9 +55,8 @@ u16 ai_elo(u8 level) {
 
 const char *ai_vs_quote(u8 level) {
   static const char *const QUOTES[5] = {
-      "READY TO GET REKT?", "CUTE MOVES WON'T SAVE U",
-      "I READ YOUR NEXT 6 MOVES", "CORNERS BELONG TO ME.",
-      "DEAL WITH IT. *SQUEAK*"};
+      "LET'S SEE YOUR BEST.", "WATCH YOUR CORNERS.", "SIX MOVES AHEAD OF YOU.",
+      "THE CORNERS ARE MINE.", "THE HOUSE NEVER LOSES."};
   if (level < 1)
     level = 1;
   if (level > 5)
@@ -67,11 +66,11 @@ const char *ai_vs_quote(u8 level) {
 
 const char *ai_mood_quip(u8 level, u8 mood) {
   static const char *const QUIPS[5][4] = {
-      {"BRING IT!", "HMM...", "NO WAY!!", "TOO SLOW!"},
-      {"SO SPOOKY", "LET'S SEE", "EEK!! NO!", "HEE-HEE!"},
-      {"CURIOUS.", "STUDYING.", "ILLOGICAL", "FORESEEN."},
-      {"YOUR MOVE", "PONDERING", "HOW DARE!", "TOO EASY."},
-      {"*SQUEAK*", "NIBBLING..", "MY SEEDS!!", "TOO COOL."}};
+      {"YOUR TURN.", "THINKING..", "NICE SHOT!", "GOT YOU!"},
+      {"GO AHEAD!", "LET'S SEE.", "OH, CLEVER", "TRAPPED!"},
+      {"CURIOUS.", "STUDYING.", "UNEXPECTED", "FORESEEN."},
+      {"YOUR MOVE.", "PONDERING.", "BOLD MOVE.", "TOO EASY."},
+      {"PLAY ON.", "CHECKING..", "IMPRESSIVE", "GAME OVER."}};
   if (level < 1)
     level = 1;
   if (level > 5)
@@ -315,7 +314,7 @@ static s16 evaluate_board(const u8 *b, u8 player, bool endgame,
       score -= POS_WEIGHTS[i];
   }
 
-  /* Corner-adjacency stability bonus for Shogun */
+  /* Corner-adjacency stability bonus for Level 5 */
   if (shogunBonus) {
     static const u8 corners[4] = {0, 7, 56, 63};
     static const u8 adj[4][2] = {{1, 8}, {6, 15}, {48, 57}, {55, 62}};
@@ -574,4 +573,64 @@ u8 ai_choose_move(const u8 *b, u8 player, u8 level, const u8 *histPos,
 
   return search_root_depth(work, moves, cnt, player, 3, FALSE, shogun, TRUE,
                            hash, FALSE, 255);
+}
+
+u8 ai_analyze_position(const u8 *b, u8 player, u8 playedPos,
+                       s16 *outPlayedScore, s16 *outBestScore) {
+  u8 moves[BOARD_SIZE];
+  u8 work[BOARD_SIZE];
+  u8 cnt = reversi_count_legal(b, player, moves);
+  u8 i;
+  u8 bestMove = 255;
+  s16 bestScore = -AI_INF;
+  s16 playedScore = 0;
+  bool foundPlayed = FALSE;
+  u32 hash;
+
+  if (cnt == 0) {
+    if (outPlayedScore)
+      *outPlayedScore = 0;
+    if (outBestScore)
+      *outBestScore = 0;
+    return 255;
+  }
+
+  for (i = 0; i < BOARD_SIZE; i++)
+    work[i] = b[i];
+
+  zob_init();
+  aiTtGen++;
+  if (aiTtGen == 0) {
+    u16 t;
+    for (t = 0; t < AI_TT_SIZE; t++)
+      aiTt[t].gen = 0;
+    aiTtGen = 1;
+  }
+  aiAborted = FALSE;
+  hash = zob_hash_board(work, player);
+  sort_moves(moves, cnt, 255);
+
+  for (i = 0; i < cnt; i++) {
+    u8 flips[MAX_FLIPS];
+    u8 flipCnt = 0;
+    u32 nextHash =
+        make_move_hash(work, moves[i], player, flips, &flipCnt, hash);
+    s16 sc = (s16)(-negamax(work, opp_of(player), 1, -AI_INF, AI_INF, FALSE,
+                            FALSE, TRUE, nextHash, FALSE));
+    unmake_move(work, moves[i], player, flips, flipCnt);
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestMove = moves[i];
+    }
+    if (moves[i] == playedPos) {
+      playedScore = sc;
+      foundPlayed = TRUE;
+    }
+  }
+
+  if (outBestScore)
+    *outBestScore = bestScore;
+  if (outPlayedScore)
+    *outPlayedScore = foundPlayed ? playedScore : bestScore;
+  return bestMove;
 }

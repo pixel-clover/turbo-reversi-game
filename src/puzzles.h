@@ -3,7 +3,7 @@
 
 #include "genesis.h"
 
-#define NUM_PUZZLES 12
+#define NUM_PUZZLES 16
 
 typedef enum {
   PGOAL_CORNER = 0,

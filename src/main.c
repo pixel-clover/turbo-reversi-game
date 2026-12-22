@@ -15,8 +15,55 @@ static u8 galleryRow = 0;
 static u8 jukeboxBgm = 0;
 static u8 jukeboxSfx = 0;
 static u8 saveDataRow = 0;
+static u8 saveSuspSlot = 0;
+static u8 saveRplSlot = 0;
 static bool saveResetConfirm = FALSE;
 static u8 dirRepeatDelay = 0;
+
+static void init_mouse_support(void) {
+  if (JOY_getPortType(PORT_1) == PORT_TYPE_MOUSE) {
+    JOY_setSupport(PORT_1, JOY_SUPPORT_MOUSE);
+    JOY_writeJoypadX(JOY_1, 16 + 3 * 24 + 12);
+    JOY_writeJoypadY(JOY_1, 16 + 2 * 24 + 12);
+  }
+  if (JOY_getPortType(PORT_2) == PORT_TYPE_MOUSE) {
+    JOY_setSupport(PORT_2, JOY_SUPPORT_MOUSE);
+    JOY_writeJoypadX(JOY_2, 16 + 3 * 24 + 12);
+    JOY_writeJoypadY(JOY_2, 16 + 2 * 24 + 12);
+  }
+}
+
+static bool poll_mouse_board(u16 joy) {
+  s16 mx, my;
+  u8 col, row;
+  if (JOY_getJoypadType(joy) != JOY_TYPE_MOUSE)
+    return FALSE;
+  mx = JOY_readJoypadX(joy);
+  my = JOY_readJoypadY(joy);
+  if (mx < 16) {
+    mx = 16;
+    JOY_writeJoypadX(joy, (u16)mx);
+  } else if (mx > 207) {
+    mx = 207;
+    JOY_writeJoypadX(joy, (u16)mx);
+  }
+  if (my < 16) {
+    my = 16;
+    JOY_writeJoypadY(joy, (u16)my);
+  } else if (my > 207) {
+    my = 207;
+    JOY_writeJoypadY(joy, (u16)my);
+  }
+  col = (u8)((mx - 16) / 24);
+  row = (u8)((my - 16) / 24);
+  if (col != gGame.cursorCol || row != gGame.cursorRow) {
+    gGame.cursorCol = col;
+    gGame.cursorRow = row;
+    reversi_update_preview();
+    audio_play_sfx(SFX_CURSOR, 0);
+  }
+  return TRUE;
+}
 
 static void toggle_sound(void) {
   saveData.soundEnabled = saveData.soundEnabled ? 0 : 1;
@@ -25,7 +72,8 @@ static void toggle_sound(void) {
   if (saveData.soundEnabled) {
     audio_set_bgm((gGame.screen == SMODE_TITLE)
                       ? BGM_TITLE
-                      : audio_game_bgm_track(saveData.bgmIndex));
+                      : audio_resolve_game_bgm(saveData.bgmIndex,
+                                               reversi_active_ai_level()));
     audio_play_sfx(SFX_MENU, 0);
   }
 }
@@ -49,7 +97,8 @@ static void cycle_bgm(s8 dir) {
   saveData.bgmIndex =
       (u8)(((s8)saveData.bgmIndex + NUM_GAME_BGMS + dir) % NUM_GAME_BGMS);
   save_store();
-  audio_set_bgm(audio_game_bgm_track(saveData.bgmIndex));
+  audio_set_bgm(
+      audio_resolve_game_bgm(saveData.bgmIndex, reversi_active_ai_level()));
   audio_play_sfx(SFX_MENU, 0);
 }
 
@@ -180,12 +229,16 @@ static void handle_title(u16 just) {
       audio_play_sfx(SFX_MENU, 0);
     } else if (gGame.gameMode == GMODE_SAVEDATA) {
       saveDataRow = 0;
+      saveSuspSlot = save_suspend_active_slot();
+      saveRplSlot = 0;
       saveResetConfirm = FALSE;
-      render_set_savedata_state(saveDataRow, saveResetConfirm);
+      render_set_savedata_state(saveDataRow, saveSuspSlot, saveRplSlot,
+                                saveResetConfirm);
       gGame.screen = SMODE_SAVEDATA;
       audio_set_bgm(BGM_TITLE);
       audio_play_sfx(SFX_MENU, 0);
     } else {
+      render_set_replay_saved(FALSE);
       reversi_start_match();
     }
   }
@@ -374,7 +427,12 @@ static void handle_gameover(u16 just) {
                gGame.winner == gGame.humanColor && gGame.tourneyStage < 3) {
       gGame.tourneyStage++;
     }
+    render_set_replay_saved(FALSE);
     reversi_start_match();
+  } else if ((just & (BUTTON_DOWN | BUTTON_Y)) && gGame.historyLen > 0) {
+    if (reversi_save_replay_bookmark(NULL)) {
+      render_set_replay_saved(TRUE);
+    }
   } else if ((just & BUTTON_C) && gGame.historyLen > 0) {
     reversi_start_replay();
   } else if (just & BUTTON_B) {
@@ -415,16 +473,16 @@ static void handle_gallery(u16 just) {
 }
 
 static void handle_jukebox(u16 just) {
-  static const BgmTrack JB_BGMS[6] = {BGM_TITLE,      BGM_GAME_ZEN,
-                                      BGM_GAME_BOSSA, BGM_GAME_SWING,
-                                      BGM_GAME_BLITZ, BGM_HURRY};
+  static const BgmTrack JB_BGMS[8] = {
+      BGM_TITLE,      BGM_GAME_ZEN, BGM_GAME_BOSSA, BGM_GAME_SWING,
+      BGM_GAME_BLITZ, BGM_HURRY,    BGM_RIVAL_NYX,  BGM_RIVAL_BOSS};
   static const SoundEffect JB_SFXS[13] = {
       SFX_CURSOR,  SFX_PLACE, SFX_FLIP,  SFX_CORNER, SFX_COACH,
       SFX_INVALID, SFX_PASS,  SFX_UNDO,  SFX_HURRY,  SFX_WIN,
       SFX_LOSE,    SFX_MENU,  SFX_SPLASH};
   if (just & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_X | BUTTON_Y)) {
     s8 dir = (just & (BUTTON_RIGHT | BUTTON_X)) ? 1 : -1;
-    jukeboxBgm = (u8)(((s8)jukeboxBgm + 6 + dir) % 6);
+    jukeboxBgm = (u8)(((s8)jukeboxBgm + 8 + dir) % 8);
     render_set_jukebox_state(jukeboxBgm, jukeboxSfx);
     audio_set_bgm(JB_BGMS[jukeboxBgm]);
   } else if (just & (BUTTON_UP | BUTTON_DOWN)) {
@@ -457,6 +515,8 @@ static void handle_replay(u16 just) {
     reversi_replay_step(-5);
     audio_play_sfx(SFX_CURSOR, 0);
   } else if (just & BUTTON_C) {
+    reversi_analyze_replay_move();
+  } else if (just & BUTTON_MODE) {
     gGame.replayAuto = FALSE;
     reversi_replay_step(5);
     audio_play_sfx(SFX_PLACE, 0);
@@ -488,41 +548,56 @@ static void handle_savedata(u16 just) {
       render_apply_theme();
       audio_set_bgm(BGM_TITLE);
       saveResetConfirm = FALSE;
-      render_set_savedata_state(saveDataRow, FALSE);
+      render_set_savedata_state(saveDataRow, saveSuspSlot, saveRplSlot, FALSE);
       audio_play_sfx(SFX_UNDO, 0);
     } else if (just & (BUTTON_B | BUTTON_START)) {
       saveResetConfirm = FALSE;
-      render_set_savedata_state(saveDataRow, FALSE);
+      render_set_savedata_state(saveDataRow, saveSuspSlot, saveRplSlot, FALSE);
       audio_play_sfx(SFX_CURSOR, 0);
     }
     return;
   }
 
   if (just & BUTTON_UP) {
-    saveDataRow = (u8)((saveDataRow + 2) % 3);
-    render_set_savedata_state(saveDataRow, FALSE);
+    saveDataRow = (u8)((saveDataRow + 3) % 4);
+    render_set_savedata_state(saveDataRow, saveSuspSlot, saveRplSlot, FALSE);
     audio_play_sfx(SFX_CURSOR, 0);
   } else if (just & BUTTON_DOWN) {
-    saveDataRow = (u8)((saveDataRow + 1) % 3);
-    render_set_savedata_state(saveDataRow, FALSE);
+    saveDataRow = (u8)((saveDataRow + 1) % 4);
+    render_set_savedata_state(saveDataRow, saveSuspSlot, saveRplSlot, FALSE);
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (just & (BUTTON_LEFT | BUTTON_RIGHT)) {
+    s8 dir = (just & BUTTON_RIGHT) ? 1 : -1;
+    if (saveDataRow <= 1) {
+      saveSuspSlot = (u8)(((s8)saveSuspSlot + NUM_SUSPEND_SLOTS + dir) %
+                          NUM_SUSPEND_SLOTS);
+    } else if (saveDataRow == 2) {
+      saveRplSlot =
+          (u8)(((s8)saveRplSlot + NUM_REPLAY_SLOTS + dir) % NUM_REPLAY_SLOTS);
+    }
+    render_set_savedata_state(saveDataRow, saveSuspSlot, saveRplSlot, FALSE);
     audio_play_sfx(SFX_CURSOR, 0);
   } else if (just & BUTTON_A) {
     if (saveDataRow == 0) {
-      if (!reversi_resume_match())
+      if (!reversi_resume_match_slot(saveSuspSlot))
         audio_play_sfx(SFX_INVALID, 0);
     } else if (saveDataRow == 1) {
-      if (save_has_suspend()) {
-        save_suspend_clear();
-        if (gGame.gameMode == GMODE_CONTINUE)
+      if (save_has_suspend_slot(saveSuspSlot)) {
+        save_suspend_clear_slot(saveSuspSlot);
+        if (gGame.gameMode == GMODE_CONTINUE && !save_has_suspend())
           gGame.gameMode = GMODE_1P;
-        render_set_savedata_state(saveDataRow, FALSE);
+        render_set_savedata_state(saveDataRow, saveSuspSlot, saveRplSlot,
+                                  FALSE);
         audio_play_sfx(SFX_UNDO, 0);
       } else {
         audio_play_sfx(SFX_INVALID, 0);
       }
+    } else if (saveDataRow == 2) {
+      if (!reversi_load_replay_bookmark(saveRplSlot))
+        audio_play_sfx(SFX_INVALID, 0);
     } else {
       saveResetConfirm = TRUE;
-      render_set_savedata_state(saveDataRow, TRUE);
+      render_set_savedata_state(saveDataRow, saveSuspSlot, saveRplSlot, TRUE);
       audio_play_sfx(SFX_MENU, 0);
     }
   } else if (just & (BUTTON_B | BUTTON_START)) {
@@ -540,6 +615,7 @@ int main(bool hardReset) {
   (void)hardReset;
 
   JOY_init();
+  init_mouse_support();
   save_load();
   audio_init();
   audio_set_enabled(saveData.soundEnabled != 0);
@@ -554,6 +630,16 @@ int main(bool hardReset) {
     if (gGame.screen == SMODE_PLAYING && gGame.gameMode == GMODE_2P &&
         gGame.currentPlayer == CELL_WHITE) {
       curr = curr1 | curr2;
+    }
+    if (gGame.screen == SMODE_PLAYING && reversi_is_human_turn()) {
+      u16 mouseJoy =
+          (gGame.gameMode == GMODE_2P && gGame.currentPlayer == CELL_WHITE &&
+           JOY_getJoypadType(JOY_2) == JOY_TYPE_MOUSE)
+              ? JOY_2
+              : JOY_1;
+      if (poll_mouse_board(mouseJoy)) {
+        curr &= (u16)(~BUTTON_DIR);
+      }
     }
     {
       u16 just = curr & (u16)(~prevJoy);

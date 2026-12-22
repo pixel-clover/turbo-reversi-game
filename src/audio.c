@@ -49,7 +49,7 @@ static const FmPatch PATCH_RHODES = {.alg = 5,
                                      .pan = 0xC0,
                                      .dt = {0, 0, 7, 1},
                                      .mul = {1, 1, 2, 1},
-                                     .tl = {24, 16, 19, 14},
+                                     .tl = {24, 24, 27, 22},
                                      .rs = {1, 1, 1, 1},
                                      .ar = {31, 30, 31, 30},
                                      .dr = {12, 8, 11, 7},
@@ -64,7 +64,7 @@ static const FmPatch PATCH_PAD = {.alg = 2,
                                   .pan = 0x80,
                                   .dt = {1, 7, 2, 0},
                                   .mul = {1, 1, 2, 1},
-                                  .tl = {32, 30, 26, 20},
+                                  .tl = {32, 30, 26, 28},
                                   .rs = {0, 0, 0, 0},
                                   .ar = {14, 15, 16, 13},
                                   .dr = {4, 5, 5, 3},
@@ -78,7 +78,7 @@ static const FmPatch PATCH_BASS = {.alg = 0,
                                    .pan = 0xC0,
                                    .dt = {0, 0, 0, 0},
                                    .mul = {1, 2, 1, 1},
-                                   .tl = {32, 24, 22, 11},
+                                   .tl = {32, 24, 22, 19},
                                    .rs = {1, 1, 1, 1},
                                    .ar = {31, 31, 31, 31},
                                    .dr = {14, 11, 10, 8},
@@ -93,7 +93,7 @@ static const FmPatch PATCH_VIBES = {.alg = 4,
                                     .pan = 0x40,
                                     .dt = {1, 0, 7, 0},
                                     .mul = {4, 1, 2, 1},
-                                    .tl = {28, 17, 30, 17},
+                                    .tl = {28, 25, 30, 25},
                                     .rs = {1, 1, 1, 1},
                                     .ar = {31, 31, 31, 31},
                                     .dr = {13, 9, 12, 9},
@@ -149,7 +149,7 @@ static const FmPatch PATCH_KICK = {.alg = 0,
                                    .pan = 0xC0,
                                    .dt = {0, 0, 0, 0},
                                    .mul = {1, 1, 1, 1},
-                                   .tl = {14, 16, 18, 12},
+                                   .tl = {14, 16, 18, 20},
                                    .rs = {2, 2, 2, 2},
                                    .ar = {31, 31, 31, 31},
                                    .dr = {24, 22, 21, 19},
@@ -163,7 +163,7 @@ static const FmPatch PATCH_RIMSHOT = {.alg = 7,
                                       .pan = 0xC0,
                                       .dt = {3, 5, 2, 7},
                                       .mul = {7, 11, 5, 3},
-                                      .tl = {22, 24, 24, 20},
+                                      .tl = {30, 32, 32, 28},
                                       .rs = {2, 2, 2, 2},
                                       .ar = {31, 31, 31, 31},
                                       .dr = {26, 26, 25, 24},
@@ -501,6 +501,126 @@ static const u8 BGM_BLITZ_VIB[64] = {
     N(5, SEMI_DS), NOTE_REST,     N(4, SEMI_B),  NOTE_REST};
 
 /*
+ * 64-step BGM_RIVAL_NYX (~165 BPM): Driving A-minor groove (Am -> F -> G -> Em)
+ */
+static const u8 BGM_NYX_MEL[64] = {
+    N(4, SEMI_A), NOTE_REST,    N(5, SEMI_C), N(5, SEMI_E), N(5, SEMI_D),
+    NOTE_REST,    N(5, SEMI_C), N(4, SEMI_B), N(4, SEMI_A), N(5, SEMI_C),
+    N(5, SEMI_E), NOTE_REST,    N(5, SEMI_G), N(5, SEMI_E), N(5, SEMI_D),
+    N(5, SEMI_C), N(4, SEMI_F), NOTE_REST,    N(4, SEMI_A), N(5, SEMI_C),
+    N(5, SEMI_F), NOTE_REST,    N(5, SEMI_E), N(5, SEMI_C), N(4, SEMI_A),
+    N(5, SEMI_C), N(5, SEMI_D), N(5, SEMI_C), N(4, SEMI_B), N(4, SEMI_A),
+    N(4, SEMI_G), N(4, SEMI_F), N(4, SEMI_G), NOTE_REST,    N(4, SEMI_B),
+    N(5, SEMI_D), N(5, SEMI_G), NOTE_REST,    N(5, SEMI_F), N(5, SEMI_D),
+    N(4, SEMI_B), N(5, SEMI_D), N(5, SEMI_E), N(5, SEMI_D), N(5, SEMI_C),
+    N(4, SEMI_B), N(4, SEMI_A), N(4, SEMI_G), N(4, SEMI_E), NOTE_REST,
+    N(4, SEMI_G), N(4, SEMI_B), N(5, SEMI_E), NOTE_REST,    N(5, SEMI_D),
+    N(4, SEMI_B), N(5, SEMI_C), N(4, SEMI_B), N(4, SEMI_A), N(4, SEMI_G),
+    N(4, SEMI_E), N(4, SEMI_G), N(4, SEMI_B), NOTE_REST};
+
+static const u8 BGM_NYX_PAD[64] = {
+    N(3, SEMI_A), NOTE_REST, NOTE_REST,    NOTE_REST, NOTE_REST,    NOTE_REST,
+    NOTE_REST,    NOTE_REST, N(4, SEMI_C), NOTE_REST, NOTE_REST,    NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,    NOTE_REST, N(3, SEMI_F), NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,    NOTE_REST, NOTE_REST,    NOTE_REST,
+    N(3, SEMI_A), NOTE_REST, NOTE_REST,    NOTE_REST, NOTE_REST,    NOTE_REST,
+    NOTE_REST,    NOTE_REST, N(3, SEMI_G), NOTE_REST, NOTE_REST,    NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,    NOTE_REST, N(3, SEMI_B), NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,    NOTE_REST, NOTE_REST,    NOTE_REST,
+    N(3, SEMI_E), NOTE_REST, NOTE_REST,    NOTE_REST, NOTE_REST,    NOTE_REST,
+    NOTE_REST,    NOTE_REST, N(3, SEMI_G), NOTE_REST, NOTE_REST,    NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,    NOTE_REST};
+
+static const u8 BGM_NYX_BAS[64] = {
+    N(2, SEMI_A), NOTE_REST,    N(2, SEMI_A), N(3, SEMI_A), N(2, SEMI_A),
+    NOTE_REST,    N(2, SEMI_G), N(2, SEMI_A), N(2, SEMI_A), NOTE_REST,
+    N(2, SEMI_A), N(3, SEMI_A), N(2, SEMI_E), N(2, SEMI_G), N(2, SEMI_A),
+    N(2, SEMI_G), N(2, SEMI_F), NOTE_REST,    N(2, SEMI_F), N(3, SEMI_F),
+    N(2, SEMI_F), NOTE_REST,    N(2, SEMI_E), N(2, SEMI_F), N(2, SEMI_F),
+    NOTE_REST,    N(2, SEMI_F), N(3, SEMI_F), N(2, SEMI_C), N(2, SEMI_E),
+    N(2, SEMI_F), N(2, SEMI_E), N(2, SEMI_G), NOTE_REST,    N(2, SEMI_G),
+    N(3, SEMI_G), N(2, SEMI_G), NOTE_REST,    N(2, SEMI_F), N(2, SEMI_G),
+    N(2, SEMI_G), NOTE_REST,    N(2, SEMI_G), N(3, SEMI_G), N(2, SEMI_D),
+    N(2, SEMI_F), N(2, SEMI_G), N(2, SEMI_F), N(2, SEMI_E), NOTE_REST,
+    N(2, SEMI_E), N(3, SEMI_E), N(2, SEMI_E), NOTE_REST,    N(2, SEMI_D),
+    N(2, SEMI_E), N(2, SEMI_E), NOTE_REST,    N(2, SEMI_E), N(2, SEMI_G),
+    N(2, SEMI_B), N(2, SEMI_A), N(2, SEMI_G), N(2, SEMI_E)};
+
+static const u8 BGM_NYX_VIB[64] = {
+    N(5, SEMI_E), NOTE_REST, N(5, SEMI_A), NOTE_REST, N(5, SEMI_C), NOTE_REST,
+    N(5, SEMI_E), NOTE_REST, N(5, SEMI_A), NOTE_REST, N(5, SEMI_E), NOTE_REST,
+    N(5, SEMI_C), NOTE_REST, N(4, SEMI_A), NOTE_REST, N(5, SEMI_C), NOTE_REST,
+    N(5, SEMI_F), NOTE_REST, N(5, SEMI_A), NOTE_REST, N(5, SEMI_C), NOTE_REST,
+    N(5, SEMI_F), NOTE_REST, N(5, SEMI_C), NOTE_REST, N(4, SEMI_A), NOTE_REST,
+    N(4, SEMI_F), NOTE_REST, N(5, SEMI_D), NOTE_REST, N(5, SEMI_G), NOTE_REST,
+    N(5, SEMI_B), NOTE_REST, N(5, SEMI_D), NOTE_REST, N(5, SEMI_G), NOTE_REST,
+    N(5, SEMI_D), NOTE_REST, N(4, SEMI_B), NOTE_REST, N(4, SEMI_G), NOTE_REST,
+    N(4, SEMI_B), NOTE_REST, N(5, SEMI_E), NOTE_REST, N(5, SEMI_G), NOTE_REST,
+    N(5, SEMI_B), NOTE_REST, N(5, SEMI_E), NOTE_REST, N(4, SEMI_B), NOTE_REST,
+    N(4, SEMI_G), NOTE_REST, N(4, SEMI_E), NOTE_REST};
+
+/*
+ * 64-step BGM_RIVAL_BOSS (~188 BPM): Don Ham boss theme (Dm -> Bb -> Gm -> A7)
+ */
+static const u8 BGM_BOSS_MEL[64] = {
+    N(5, SEMI_D),  NOTE_REST,     N(5, SEMI_F), N(5, SEMI_A),  N(6, SEMI_D),
+    NOTE_REST,     N(5, SEMI_A),  N(5, SEMI_F), N(5, SEMI_G),  N(5, SEMI_A),
+    N(5, SEMI_AS), NOTE_REST,     N(5, SEMI_A), N(5, SEMI_G),  N(5, SEMI_F),
+    N(5, SEMI_E),  N(4, SEMI_AS), NOTE_REST,    N(5, SEMI_D),  N(5, SEMI_F),
+    N(5, SEMI_AS), NOTE_REST,     N(5, SEMI_A), N(5, SEMI_F),  N(5, SEMI_G),
+    N(5, SEMI_F),  N(5, SEMI_D),  N(5, SEMI_C), N(4, SEMI_AS), N(5, SEMI_C),
+    N(5, SEMI_D),  NOTE_REST,     N(4, SEMI_G), NOTE_REST,     N(4, SEMI_AS),
+    N(5, SEMI_D),  N(5, SEMI_G),  NOTE_REST,    N(5, SEMI_F),  N(5, SEMI_D),
+    N(5, SEMI_E),  N(5, SEMI_D),  N(5, SEMI_C), N(4, SEMI_AS), N(4, SEMI_A),
+    N(4, SEMI_G),  N(4, SEMI_F),  N(4, SEMI_G), N(4, SEMI_A),  NOTE_REST,
+    N(5, SEMI_CS), N(5, SEMI_E),  N(5, SEMI_A), NOTE_REST,     N(5, SEMI_G),
+    N(5, SEMI_E),  N(5, SEMI_F),  N(5, SEMI_E), N(5, SEMI_D),  N(5, SEMI_CS),
+    N(4, SEMI_A),  N(5, SEMI_CS), N(5, SEMI_E), NOTE_REST};
+
+static const u8 BGM_BOSS_PAD[64] = {
+    N(3, SEMI_D), NOTE_REST, NOTE_REST,     NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, N(3, SEMI_F),  NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,     NOTE_REST, N(3, SEMI_AS), NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,     NOTE_REST, NOTE_REST,     NOTE_REST,
+    N(4, SEMI_D), NOTE_REST, NOTE_REST,     NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, N(3, SEMI_G),  NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,     NOTE_REST, N(3, SEMI_AS), NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,     NOTE_REST, NOTE_REST,     NOTE_REST,
+    N(3, SEMI_A), NOTE_REST, NOTE_REST,     NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, N(3, SEMI_CS), NOTE_REST, NOTE_REST,     NOTE_REST,
+    NOTE_REST,    NOTE_REST, NOTE_REST,     NOTE_REST};
+
+static const u8 BGM_BOSS_BAS[64] = {
+    N(2, SEMI_D),  N(2, SEMI_D),  N(3, SEMI_D),  N(2, SEMI_D),  N(2, SEMI_D),
+    N(3, SEMI_D),  N(2, SEMI_F),  N(2, SEMI_A),  N(2, SEMI_D),  N(2, SEMI_D),
+    N(3, SEMI_D),  N(2, SEMI_D),  N(2, SEMI_C),  N(2, SEMI_D),  N(2, SEMI_F),
+    N(2, SEMI_A),  N(2, SEMI_AS), N(2, SEMI_AS), N(3, SEMI_AS), N(2, SEMI_AS),
+    N(2, SEMI_AS), N(3, SEMI_AS), N(2, SEMI_F),  N(2, SEMI_A),  N(2, SEMI_AS),
+    N(2, SEMI_AS), N(3, SEMI_AS), N(2, SEMI_AS), N(2, SEMI_A),  N(2, SEMI_G),
+    N(2, SEMI_F),  N(2, SEMI_D),  N(2, SEMI_G),  N(2, SEMI_G),  N(3, SEMI_G),
+    N(2, SEMI_G),  N(2, SEMI_G),  N(3, SEMI_G),  N(2, SEMI_AS), N(3, SEMI_D),
+    N(2, SEMI_G),  N(2, SEMI_G),  N(3, SEMI_G),  N(2, SEMI_G),  N(2, SEMI_F),
+    N(2, SEMI_D),  N(2, SEMI_C),  N(2, SEMI_AS), N(2, SEMI_A),  N(2, SEMI_A),
+    N(3, SEMI_A),  N(2, SEMI_A),  N(2, SEMI_A),  N(3, SEMI_A),  N(2, SEMI_CS),
+    N(2, SEMI_E),  N(2, SEMI_A),  N(2, SEMI_G),  N(2, SEMI_F),  N(2, SEMI_E),
+    N(2, SEMI_D),  N(2, SEMI_CS), N(2, SEMI_B),  N(2, SEMI_A)};
+
+static const u8 BGM_BOSS_VIB[64] = {
+    N(5, SEMI_A),  NOTE_REST,     N(5, SEMI_D),  NOTE_REST,     N(5, SEMI_F),
+    NOTE_REST,     N(5, SEMI_A),  NOTE_REST,     N(6, SEMI_D),  NOTE_REST,
+    N(5, SEMI_A),  NOTE_REST,     N(5, SEMI_F),  NOTE_REST,     N(5, SEMI_D),
+    NOTE_REST,     N(5, SEMI_F),  NOTE_REST,     N(4, SEMI_AS), NOTE_REST,
+    N(5, SEMI_D),  NOTE_REST,     N(5, SEMI_F),  NOTE_REST,     N(5, SEMI_AS),
+    NOTE_REST,     N(5, SEMI_F),  NOTE_REST,     N(5, SEMI_D),  NOTE_REST,
+    N(4, SEMI_AS), NOTE_REST,     N(5, SEMI_D),  NOTE_REST,     N(4, SEMI_G),
+    NOTE_REST,     N(4, SEMI_AS), NOTE_REST,     N(5, SEMI_D),  NOTE_REST,
+    N(5, SEMI_G),  NOTE_REST,     N(5, SEMI_D),  NOTE_REST,     N(4, SEMI_AS),
+    NOTE_REST,     N(4, SEMI_G),  NOTE_REST,     N(5, SEMI_E),  NOTE_REST,
+    N(4, SEMI_A),  NOTE_REST,     N(5, SEMI_CS), NOTE_REST,     N(5, SEMI_E),
+    NOTE_REST,     N(5, SEMI_A),  NOTE_REST,     N(5, SEMI_E),  NOTE_REST,
+    N(5, SEMI_CS), NOTE_REST,     N(4, SEMI_A),  NOTE_REST};
+
+/*
  * 32-step BGM_HURRY: Syncopated minor endgame tension (Am -> F -> Dm -> E7)
  */
 static const u8 BGM_HURRY_MEL[32] = {
@@ -689,9 +809,32 @@ BgmTrack audio_game_bgm_track(u8 bgmIndex) {
     return BGM_GAME_SWING;
   case 3:
     return BGM_GAME_BLITZ;
+  case 5:
+    return BGM_RIVAL_NYX;
   default:
     return BGM_NONE;
   }
+}
+
+BgmTrack audio_rival_bgm_track(u8 aiLevel) {
+  switch (aiLevel) {
+  case 1:
+    return BGM_RIVAL_NYX;
+  case 2:
+    return BGM_GAME_BOSSA;
+  case 3:
+    return BGM_GAME_ZEN;
+  case 4:
+    return BGM_GAME_SWING;
+  default:
+    return BGM_RIVAL_BOSS;
+  }
+}
+
+BgmTrack audio_resolve_game_bgm(u8 bgmIndex, u8 aiLevel) {
+  if (bgmIndex == 5)
+    return audio_rival_bgm_track(aiLevel);
+  return audio_game_bgm_track(bgmIndex);
 }
 
 const char *audio_game_bgm_name(u8 bgmIndex) {
@@ -704,6 +847,8 @@ const char *audio_game_bgm_name(u8 bgmIndex) {
     return "SWING 150";
   case 3:
     return "BLITZ 214";
+  case 5:
+    return "RIVAL    ";
   default:
     return "OFF      ";
   }
@@ -751,7 +896,7 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_C));
     }
     if ((step & 3) == 2 && psg_ch3_timer == 0) {
-      psg_play_noise(12, 2);
+      psg_play_noise(14, 2);
     }
   } else if (current_bgm == BGM_GAME_ZEN) {
     mel = BGM_ZEN_MEL[step];
@@ -777,7 +922,7 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_D));
     }
     if ((step & 3) == 2 && psg_ch3_timer == 0) {
-      psg_play_noise(13, 2);
+      psg_play_noise(14, 2);
     }
   } else if (current_bgm == BGM_GAME_SWING) {
     mel = BGM_SWING_MEL[step];
@@ -790,7 +935,7 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_E));
     }
     if ((step & 1) == 1 && psg_ch3_timer == 0) {
-      psg_play_noise(12, 2);
+      psg_play_noise(14, 2);
     }
   } else if (current_bgm == BGM_GAME_BLITZ) {
     mel = BGM_BLITZ_MEL[step];
@@ -803,7 +948,33 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_E));
     }
     if ((step & 1) == 1 && psg_ch3_timer == 0) {
-      psg_play_noise(12, 2);
+      psg_play_noise(14, 2);
+    }
+  } else if (current_bgm == BGM_RIVAL_NYX) {
+    mel = BGM_NYX_MEL[step];
+    pad = BGM_NYX_PAD[step];
+    bas = BGM_NYX_BAS[step];
+    vib = BGM_NYX_VIB[step];
+    if (mod8 == 0 || mod8 == 3) {
+      trigger_fm_perc(0, &PATCH_KICK, N(2, SEMI_A));
+    } else if (mod8 == 2 || mod8 == 6) {
+      trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_E));
+    }
+    if ((step & 1) == 1 && psg_ch3_timer == 0) {
+      psg_play_noise(14, 2);
+    }
+  } else if (current_bgm == BGM_RIVAL_BOSS) {
+    mel = BGM_BOSS_MEL[step];
+    pad = BGM_BOSS_PAD[step];
+    bas = BGM_BOSS_BAS[step];
+    vib = BGM_BOSS_VIB[step];
+    if ((step & 3) == 0) {
+      trigger_fm_perc(0, &PATCH_KICK, N(2, SEMI_D));
+    } else if ((step & 3) == 2) {
+      trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_D));
+    }
+    if ((step & 1) == 1 && psg_ch3_timer == 0) {
+      psg_play_noise(13, 2);
     }
   } else {
     mel = BGM_HURRY_MEL[step];
@@ -815,7 +986,7 @@ static void step_bgm_locked(void) {
       trigger_fm_perc(1, &PATCH_RIMSHOT, N(4, SEMI_E));
     }
     if (psg_ch3_timer == 0) {
-      psg_play_noise(11, 2);
+      psg_play_noise(13, 2);
     }
   }
 
@@ -1033,6 +1204,14 @@ void audio_update(void) {
       break;
     case BGM_GAME_BLITZ:
       step_len = 7;
+      loop_len = 64;
+      break;
+    case BGM_RIVAL_NYX:
+      step_len = 9;
+      loop_len = 64;
+      break;
+    case BGM_RIVAL_BOSS:
+      step_len = 8;
       loop_len = 64;
       break;
     default:

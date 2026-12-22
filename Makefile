@@ -19,7 +19,8 @@ all: assets rom ## Regenerate assets and build the Genesis ROM
 assets: ## Regenerate game assets
 	@python3 scripts/prepare_assets.py
 
-rom: ## Compile the Genesis ROM (with Dockerized SGDK)
+rom: assets ## Compile the Genesis ROM (with Dockerized SGDK)
+	@if [ src/version.h -nt out/rom_head.o ]; then rm -f out/rom_head.o out/rom_head.bin; fi
 	@docker run --rm --user $$(id -u):$$(id -g) -e HOME=/tmp -v "$$(pwd):/src" -w /src $(SGDK_IMAGE)
 	@cp out/rom.bin $(ROM_OUT)
 
