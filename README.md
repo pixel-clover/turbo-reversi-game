@@ -18,7 +18,7 @@ See [ROADMAP.md](ROADMAP.md) for the full feature list and planned work.
 
 ### Quickstart
 
-#### A. Download the ROM
+#### A. Download the pre-built ROM file
 
 You can download the ROM from the [latest release](https://github.com/pixel-clover/turbo-reversi-game/releases/latest)
 and play it on your Sega Genesis/Mega Drive emulator of choice
@@ -60,10 +60,18 @@ nix develop path:. -c make play
 ```
 
 <div align="center">
-
-  <img alt="Turbo Reversi Main Menu" src="docs/assets/images/turbo-reversi-v0.1.0-ss-1.png" width="100%">
-
+  <img alt="Turbo Reversi - Main Menu" src="docs/assets/images/turbo-reversi-v0.1.0-ss-1.png" width="80%">
 </div>
+
+<details>
+<summary>Show more screenshots</summary>
+
+<div align="center">
+  <img alt="Turbo Reversi - Demo 1" src="docs/assets/images/turbo-reversi-v0.1.0-demo-1.png" width="80%">
+  <img alt="Turbo Reversi - Demo 2" src="docs/assets/images/turbo-reversi-v0.1.0-demo-2.png" width="80%">
+</div>
+
+</details>
 
 ---
 
