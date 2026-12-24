@@ -10,6 +10,7 @@ PALETTE pal_board_cells "gen/board_cells.png"
 TILESET ts_dialog_box "gen/dialog_box.png" NONE NONE
 TILESET ts_damask "gen/damask_bg.png" NONE NONE
 
+TILESET ts_scrollbar "gen/scrollbar.png" NONE NONE
 TILESET ts_scores "gen/scores.png" NONE NONE
 TILESET ts_font "gen/font_16bit.png" NONE NONE
 

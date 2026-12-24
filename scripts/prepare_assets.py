@@ -937,6 +937,22 @@ def quantize_fx_strip(src_name: str, dst_name: str, alpha_thresh: int = 72) -> N
     out.save(OUT / dst_name)
 
 
+def build_scrollbar() -> None:
+    strip = make_indexed(8, 56, PAL0)
+    d = ImageDraw.Draw(strip)
+    # Track and four partial fills. Flip vertically for the bottom edge.
+    for tile in range(5):
+        y = tile * 8
+        d.line((3, y, 3, y + 7), fill=14)
+        if tile:
+            top = y + 8 - tile * 2
+            d.rectangle((1, top, 5, y + 7), fill=14)
+            d.rectangle((2, top, 4, y + 7), fill=15)
+    for y, color in ((40, 14), (48, 15)):
+        d.polygon([(3, y + 1), (0, y + 5), (6, y + 5)], fill=color)
+    strip.save(OUT / "scrollbar.png")
+
+
 def build_font() -> None:
     """Build 128x48 16-bit shaded font (index 0=transparent, 13=shadow, 14=bottom, 15=top)."""
     out = make_indexed(128, 48, PAL0)
@@ -1221,6 +1237,7 @@ def main() -> None:
         build_board_cells(theme)
     build_sprites()
     build_font()
+    build_scrollbar()
     build_dialog_box()
     build_damask_tile()
     build_portraits()

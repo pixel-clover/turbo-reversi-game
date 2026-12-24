@@ -724,12 +724,13 @@ int main(bool hardReset) {
   init_mouse_support();
   save_load();
   audio_init();
-  audio_set_enabled(saveData.soundEnabled != 0);
+  audio_set_enabled(TRUE);
   reversi_init();
   render_init();
   audio_set_bgm(BGM_NONE);
 
   while (TRUE) {
+    bool wasSplash = gGame.screen == SMODE_SPLASH;
     u16 curr1 = JOY_readJoypad(JOY_1);
     u16 curr2 = JOY_readJoypad(JOY_2);
     u16 curr = curr1;
@@ -788,6 +789,9 @@ int main(bool hardReset) {
     if (gGame.screen == SMODE_TITLE && gGame.challenge == PRACTICE)
       gGame.challenge = STANDARD;
     reversi_step();
+    // The startup chime plays even when the saved sound setting is off.
+    if (wasSplash && gGame.screen != SMODE_SPLASH)
+      audio_set_enabled(saveData.soundEnabled != 0);
     audio_update();
     render_frame();
     SYS_doVBlankProcess();

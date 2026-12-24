@@ -261,6 +261,39 @@ def main() -> int:
     f_title = save_snap("01_title.png")
     assert f_title != f_splash, "Did not transition from Splash to Title!"
 
+    def thumb_position() -> int:
+        image = Image.frombytes("RGB", (state["width"], state["height"]), state["frame_rgb"])
+        rows = [y for y in range(96, 152) if image.getpixel((194, y))[0] > 150]
+        assert len(rows) == 18, "Expected a visible gold scrollbar thumb"
+        return rows[0]
+
+    assert thumb_position() == 96
+    tap(RETRO_JOYPAD_UP, wait=8)
+    save_snap("01a_title_wrap.png")
+    assert thumb_position() == 134
+    tap(RETRO_JOYPAD_DOWN, wait=8)
+    assert thumb_position() == 96
+
+    def toggle_title_sound() -> None:
+        tap(RETRO_JOYPAD_GEN_A, wait=10)
+        tap(RETRO_JOYPAD_UP)
+        tap(RETRO_JOYPAD_UP)
+        tap(RETRO_JOYPAD_RIGHT, wait=10)
+        tap(RETRO_JOYPAD_GEN_B, wait=10)
+
+    # Reboot with muted SRAM. Only the startup chime should be audible.
+    toggle_title_sound()
+    lib.retro_reset()
+    run_frames(12)
+    state["audio_peak"] = 0
+    run_frames(68)
+    assert state["audio_peak"] > 500, "Muted save suppressed the startup chime"
+    tap(RETRO_JOYPAD_START, wait=65)
+    state["audio_peak"] = 0
+    run_frames(30)
+    assert state["audio_peak"] < 100, "Muted title music played after the splash"
+    toggle_title_sound()
+
     # 2. Start match -> VS splash (112x112 Lilith portrait), then enter Board on Theme 3: VERMILION
     tap(RETRO_JOYPAD_START, wait=55)
     f_vs = save_snap("01b_vs_screen.png")
@@ -401,6 +434,7 @@ def main() -> int:
     tap(RETRO_JOYPAD_UP, wait=3)
     tap(RETRO_JOYPAD_GEN_A, wait=55)
     f_cont = save_snap("13_title_continue.png")
+    assert thumb_position() == 118
     tap(RETRO_JOYPAD_START, wait=55)
     f_resumed = save_snap("13b_resumed_match.png")
     assert f_resumed != f_cont, "Did not resume suspended match from CONTINUE!"

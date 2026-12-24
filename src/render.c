@@ -19,6 +19,7 @@ static Sprite *sprFlips[MAX_FLIPS];
 
 static u16 boardTilesBase = TILE_USER_INDEX;
 static u16 scoreTilesBase;
+static u16 scrollTilesBase;
 static u16 dialogTilesBase = TILE_USER_INDEX;
 static u16 damaskTilesBase = TILE_USER_INDEX;
 static u16 portraitTilesBase = TILE_USER_INDEX;
@@ -627,6 +628,14 @@ static void draw_hud(void) {
   }
 }
 
+static void draw_scroll_arrows(void) {
+  u16 tile = scrollTilesBase + 5 + ((animTick >> 5) & 1);
+  VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE, tile), 24,
+                   11);
+  VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL3, FALSE, TRUE, FALSE, tile), 24,
+                   19);
+}
+
 static void draw_home(void) {
   static const char *const names[] = {
       "SINGLE PLAYER", "TOURNAMENT",  "PUZZLES",  "ARCADE",
@@ -643,6 +652,8 @@ static void draw_home(void) {
   u8 selected = gGame.challenge ? 9 + gGame.challenge : gGame.gameMode;
   u8 row, item = selected;
   bool resume = save_has_suspend();
+  u8 total = resume ? 16 : 15;
+  u8 index = selected - (!resume && selected > GMODE_CONTINUE);
   char buf[28];
   for (row = 0; row < 2; row++) {
     item = (item + 15) % 16;
@@ -667,6 +678,26 @@ static void draw_home(void) {
   VDP_drawTextBGFill(BG_A, gGame.fast ? "C:FLIPS FAST" : "C:FLIPS NORMAL", 8,
                      23, 24);
   VDP_drawTextBGFill(BG_A, "UP/DOWN   A/START:GO", 8, 25, 24);
+  VDP_setTextPalette(PAL3);
+  sprintf(buf, "%02u/%02u", index + 1, total);
+  VDP_drawTextBG(BG_A, buf, 26, 23);
+
+  // Seven tiles in two-pixel units, with a thumb proportional to five visible
+  // rows.
+  u8 size = (28 * 5 + total / 2) / total;
+  u8 top = index * (28 - size) / (total - 1);
+  for (row = 0; row < 7; row++) {
+    u8 start = row * 4, end = start + 4;
+    u8 filled = 0;
+    if (start < top + size && end > top)
+      filled =
+          (end < top + size ? end : top + size) - (start > top ? start : top);
+    VDP_setTileMapXY(BG_A,
+                     TILE_ATTR_FULL(PAL3, FALSE, start >= top, FALSE,
+                                    scrollTilesBase + filled),
+                     24, 12 + row);
+  }
+  draw_scroll_arrows();
   load_hud_portrait(gGame.challenge == CAMPAIGN ? gGame.chapter
                     : gGame.challenge == BOSS   ? 4
                                                 : gGame.aiLevel - 1);
@@ -1290,7 +1321,9 @@ void render_init(void) {
 
   scoreTilesBase = (u16)(damaskTilesBase + ts_damask.numTile);
   VDP_loadTileSet(&ts_scores, scoreTilesBase, DMA);
-  portraitTilesBase = scoreTilesBase + ts_scores.numTile;
+  scrollTilesBase = scoreTilesBase + ts_scores.numTile;
+  VDP_loadTileSet(&ts_scrollbar, scrollTilesBase, DMA);
+  portraitTilesBase = scrollTilesBase + ts_scrollbar.numTile;
 
   sprCursor =
       SPR_addSprite(&spr_cursor, 0, 0, TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
@@ -1543,6 +1576,8 @@ void render_frame(void) {
     if (menuDirty) {
       draw_title_menu();
       menuDirty = FALSE;
+    } else if (!gGame.setup && (animTick & 31) == 0) {
+      draw_scroll_arrows();
     }
     hide_all_sprites();
     SPR_setPosition(sprFlips[0], 34, 28);
