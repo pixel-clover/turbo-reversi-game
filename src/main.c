@@ -119,7 +119,85 @@ static void handle_splash(u16 just) {
   }
 }
 
+static void start_challenge(void) {
+  gGame.stage = gGame.challenge == CAMPAIGN ? gGame.chapter : 0;
+  if (gGame.stage && !(saveData.unlockedRivalsMask & (1U << gGame.stage)))
+    gGame.stage = gGame.chapter = 0;
+  gGame.timeOpt = TIME_NONE;
+  gGame.startOpt = START_STD;
+  gGame.runFrames = (gGame.challenge == RUSH ? 180UL : 300UL) * reversi_fps();
+  if (gGame.challenge == RUSH)
+    gGame.puzzleIndex = 0;
+  reversi_start_match();
+}
+
 static void handle_title(u16 just) {
+  static u16 idle;
+  if (just || gGame.setup)
+    idle = 0;
+  if (!gGame.setup) {
+    if (++idle >= 30 * reversi_fps()) {
+      idle = 0;
+      gGame.gameMode = GMODE_DEMO;
+      gGame.challenge = STANDARD;
+      reversi_start_match();
+      return;
+    }
+    if (gGame.aiLevel == 5 && !saveData.tourneyCleared)
+      gGame.aiLevel = 4;
+    if (just & BUTTON_DIR) {
+      s8 dir = (just & (BUTTON_UP | BUTTON_LEFT)) ? -1 : 1;
+      u8 item = gGame.challenge ? 9 + gGame.challenge : gGame.gameMode;
+      do {
+        item = (item + 16 + dir) % 16;
+      } while (item == 9 && !save_has_suspend());
+      gGame.challenge = item > 9 ? (Challenge)(item - 9) : STANDARD;
+      gGame.gameMode = item <= 9                 ? (GameMode)item
+                       : gGame.challenge == RUSH ? GMODE_PUZZLE
+                       : (gGame.challenge == CUSTOM || gGame.challenge == BOSS)
+                           ? GMODE_ARCADE
+                           : GMODE_1P;
+      audio_play_sfx(SFX_CURSOR, 0);
+      render_set_title_cursor(0);
+      return;
+    }
+    if (gGame.challenge == CAMPAIGN && (just & BUTTON_B)) {
+      do {
+        gGame.chapter = (gGame.chapter + 1) % 5;
+      } while (!(saveData.unlockedRivalsMask & (1U << gGame.chapter)));
+      render_set_title_cursor(0);
+      return;
+    }
+    if (just & BUTTON_C) {
+      gGame.fast = !gGame.fast;
+      render_set_title_cursor(0);
+      return;
+    }
+    if ((just & BUTTON_A) &&
+        ((!gGame.challenge && gGame.gameMode <= GMODE_2P) ||
+         gGame.challenge == CUSTOM)) {
+      gGame.setup = TRUE;
+      titleRow = 1;
+      render_set_title_cursor(titleRow);
+      return;
+    }
+  } else if (just & BUTTON_B) {
+    gGame.setup = FALSE;
+    titleRow = 0;
+    render_set_title_cursor(0);
+    return;
+  }
+  if (gGame.challenge == CUSTOM && gGame.setup &&
+      (just & (BUTTON_LEFT | BUTTON_RIGHT)) &&
+      (titleRow == 0 || titleRow == 2 || titleRow == 4)) {
+    u8 delta = (just & BUTTON_RIGHT) ? 1 : 2;
+    if (titleRow == 2)
+      gGame.blocks = (gGame.blocks + 2 * delta) % 6;
+    if (titleRow == 4)
+      gGame.charges = 1 + (gGame.charges - 1 + delta) % 3;
+    render_set_title_cursor(titleRow);
+    return;
+  }
   if (just & BUTTON_UP) {
     titleRow = (u8)((titleRow + TITLE_ITEMS - 1) % TITLE_ITEMS);
     render_set_title_cursor(titleRow);
@@ -208,7 +286,13 @@ static void handle_title(u16 just) {
     cycle_theme(1);
     render_set_title_cursor(titleRow);
   } else if (just & (BUTTON_A | BUTTON_START)) {
-    if (gGame.gameMode == GMODE_CONTINUE) {
+    gGame.setup = FALSE;
+    titleRow = 0;
+    render_set_title_cursor(0);
+    if (gGame.challenge) {
+      render_set_replay_saved(FALSE);
+      start_challenge();
+    } else if (gGame.gameMode == GMODE_CONTINUE) {
       if (!reversi_resume_match()) {
         gGame.gameMode = GMODE_1P;
         render_set_title_cursor(titleRow);
@@ -421,6 +505,26 @@ static void handle_gameover(u16 just) {
     return;
   }
   if (just & (BUTTON_A | BUTTON_START)) {
+    if (gGame.challenge) {
+      render_set_replay_saved(FALSE);
+      if (gGame.winner == gGame.humanColor &&
+          ((gGame.challenge == CAMPAIGN && gGame.stage < 4) ||
+           gGame.challenge == SURVIVAL)) {
+        gGame.stage++;
+        reversi_start_match();
+      } else if (gGame.challenge == CAMPAIGN &&
+                 gGame.winner != gGame.humanColor)
+        reversi_start_match();
+      else if (gGame.challenge == PRACTICE) {
+        gGame.screen = SMODE_TITLE;
+        audio_set_bgm(BGM_TITLE);
+      } else {
+        if (gGame.challenge == CAMPAIGN)
+          gGame.chapter = 0;
+        start_challenge();
+      }
+      return;
+    }
     if (gGame.gameMode == GMODE_PUZZLE && gGame.puzzleSolved) {
       gGame.puzzleIndex = (u8)((gGame.puzzleIndex + 1) % NUM_PUZZLES);
     } else if (gGame.gameMode == GMODE_TOURNEY &&
@@ -502,7 +606,9 @@ static void handle_jukebox(u16 just) {
 }
 
 static void handle_replay(u16 just) {
-  if (just & BUTTON_LEFT) {
+  if (just & BUTTON_UP)
+    reversi_retry();
+  else if (just & BUTTON_LEFT) {
     gGame.replayAuto = FALSE;
     reversi_replay_step(-1);
     audio_play_sfx(SFX_CURSOR, 0);
@@ -679,6 +785,8 @@ int main(bool hardReset) {
       }
     }
 
+    if (gGame.screen == SMODE_TITLE && gGame.challenge == PRACTICE)
+      gGame.challenge = STANDARD;
     reversi_step();
     audio_update();
     render_frame();

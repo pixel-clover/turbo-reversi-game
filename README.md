@@ -24,6 +24,29 @@ Turbo Reversi is a modern Reversi game for the Sega Genesis/Mega Drive made usin
 
 See [ROADMAP.md](ROADMAP.md) for the full feature list and planned work.
 
+### Playing the Development Build
+
+Use the D-pad to browse modes. Press Start to play with the current settings or A to open setup
+where available. Press B to return from setup. C switches between normal and fast flips for the
+session. The title screen starts a CPU demo after 30 seconds.
+
+| Challenge | Rules |
+| --- | --- |
+| Blitz | Each side gets one minute. |
+| Survival | Beat successive rivals on one five-minute clock. A draw or loss ends the run. |
+| Puzzle Rush | Solve as many puzzles as possible in three minutes. A miss restarts the puzzle. |
+| Boss Battle | The strongest rival shields a disc on its first move from move ten onward. |
+| Campaign | Face five rivals. Press B on the title screen to cycle through chapters unlocked in the Gallery. |
+| Custom Arcade | Press A to choose the rival, skill, zero to four obstacles in pairs, and one to three skill charges. |
+
+Challenges and replay practice leave Elo and suspend slots unchanged. A campaign win unlocks
+the next rival in the Gallery. Survival and Puzzle Rush count active play, including animations.
+Pause stops the clock. Blitz, Survival, and Boss Battle disable undo.
+
+Enable hints to see corner risks. Press C during standard play for a Coach suggestion and again
+to move the cursor there. In replay, use Left and Right to select a position before a move.
+Press C to analyze it, then Up to play from that position against the CPU.
+
 ### Quickstart
 
 #### A. Download the pre-built ROM

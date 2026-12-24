@@ -474,9 +474,23 @@ static u8 search_root_depth(u8 *work, u8 *moves, u8 cnt, u8 player, u8 depth,
     u8 flipCnt = 0;
     u32 nextHash =
         make_move_hash(work, moves[i], player, flips, &flipCnt, hash);
-    s16 sc = (s16)(-negamax(work, opp_of(player), (u8)(depth - 1), -AI_INF,
-                            (s16)(-bestScore), endgame, shogun, fastEval,
-                            nextHash, canAbort));
+    s16 bonus = 0;
+    if (!endgame) {
+      if (depth == 1 && !fastEval &&
+          ((moves[i] & 7) == 0 || (moves[i] & 7) == 7 || moves[i] < 8 ||
+           moves[i] >= 56))
+        bonus = 12;
+      else if (fastEval && depth >= 2 && !canAbort) {
+        u8 replies = reversi_count_legal(work, opp_of(player), NULL);
+        if (depth == 2)
+          bonus = replies ? 0 : 40;
+        else
+          bonus = -(s16)replies * (shogun ? 2 : 4);
+      }
+    }
+    s16 sc = bonus - negamax(work, opp_of(player), depth - 1, -AI_INF,
+                             bonus - bestScore, endgame, shogun, fastEval,
+                             nextHash, canAbort);
     unmake_move(work, moves[i], player, flips, flipCnt);
 
     if (aiAborted)

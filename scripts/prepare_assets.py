@@ -710,22 +710,10 @@ def draw_fabric_weave(
 
 
 def draw_felt_cell(d: ImageDraw.ImageDraw, x0: int, y0: int) -> None:
-    # Plush woven wool baize fabric
-    draw_fabric_weave(d, x0, y0, x0 + 23, y0 + 23, PAL1[2], PAL1[1], PAL1[3])
-
-    # Delicate stitched fabric seams instead of hard plastic bevels
-    d.line([x0, y0, x0 + 23, y0], fill=PAL1[1])
-    d.line([x0, y0, x0, y0 + 23], fill=PAL1[1])
-    for i in range(0, 24, 4):
-        d.point((x0 + i, y0), fill=PAL1[0])
-        d.point((x0, y0 + i), fill=PAL1[0])
-    # Corner cross-stitch
-    d.point([(x0, y0), (x0 + 1, y0), (x0, y0 + 1)], fill=PAL1[0])
-
-    # Soft broken inner cloth highlight along top & left padded edge
-    for i in range(2, 22, 4):
-        d.point([(x0 + i, y0 + 1), (x0 + i + 1, y0 + 1)], fill=PAL1[3])
-        d.point([(x0 + 1, y0 + i), (x0 + 1, y0 + i + 1)], fill=PAL1[3])
+    d.rectangle([x0, y0, x0 + 23, y0 + 23], fill=PAL1[2])
+    d.line([(x0, y0 + 23), (x0, y0), (x0 + 23, y0)], fill=PAL1[1])
+    d.line([(x0 + 2, y0 + 23), (x0 + 23, y0 + 23), (x0 + 23, y0 + 2)], fill=PAL1[3])
+    d.point([(x0 + 1, y0 + 1), (x0 + 2, y0 + 1), (x0 + 1, y0 + 2)], fill=PAL1[5])
 
 
 def draw_board_disc(d: ImageDraw.ImageDraw, x0: int, y0: int, is_white: bool,
@@ -750,26 +738,38 @@ def draw_board_disc(d: ImageDraw.ImageDraw, x0: int, y0: int, is_white: bool,
         d.arc([cx - 6, cy - 7, cx + 4, cy + 3], start=200, end=310, fill=PAL1[9], width=2)
         d.arc([cx - 6, cy - 6, cx + 6, cy + 5], start=35, end=110, fill=PAL1[8])
 
+    d.arc([cx - 8, cy - 8, cx + 8, cy + 7], 197, 271, fill=PAL1[13 if is_white else 9])
+    d.arc([cx - 7, cy - 7, cx + 7, cy + 7], 17, 88, fill=PAL1[11 if is_white else 7])
+    d.line([cx - 5, cy - 5, cx - 3, cy - 5], fill=PAL1[13])
     if last_move:
-        d.rectangle([cx - 2, cy - 2, cx + 2, cy + 2], fill=PAL1[6])
-        d.rectangle([cx - 1, cy - 1, cx + 1, cy + 1], fill=PAL1[14])
-        d.point((cx, cy), fill=PAL1[15])
+        d.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], outline=PAL1[6])
+        d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], outline=PAL1[15], width=2)
 
 
-def build_board_cells() -> None:
+def build_board_cells(theme: int) -> None:
     img = Image.new("RGBA", (24, 288), (*PAL1[2], 255))
     d = ImageDraw.Draw(img)
 
     for block in range(12):
         y0 = block * 24
         draw_felt_cell(d, 0, y0)
+        if theme == 0:  # Felt
+            for x, y in ((4, 6), (5, 5), (16, 18), (17, 17)):
+                d.point((x, y0 + y), fill=PAL1[1])
+        elif theme == 1:  # Bamboo grain
+            d.line([(3, y0 + 7), (8, y0 + 7), (11, y0 + 6), (19, y0 + 6)], fill=PAL1[3])
+            d.line((10, y0 + 19, 21, y0 + 19), fill=PAL1[1])
+        elif theme == 2:  # Glass
+            d.line((2, y0 + 7, 7, y0 + 2), fill=PAL1[3])
+            d.line((2, y0 + 10, 10, y0 + 2), fill=PAL1[3])
+        else:  # Lacquer
+            d.line((3, y0 + 2, 12, y0 + 2), fill=PAL1[3])
+            d.line((17, y0 + 21, 21, y0 + 21), fill=PAL1[1])
         cx, cy = 12, y0 + 12
         if block == 1:
-            # Faceted diamond-ring legal-move gem reticle with drop shadow
-            d.polygon([(cx + 1, cy - 4), (cx + 5, cy + 1), (cx + 1, cy + 5), (cx - 4, cy + 1)],
-                      outline=PAL1[0])
-            d.polygon([(cx, cy - 4), (cx + 4, cy), (cx, cy + 4), (cx - 4, cy)], outline=PAL1[4])
-            d.point([(cx, cy), (cx, cy - 1), (cx - 1, cy)], fill=PAL1[4])
+            for dx, dy in ((0, 3), (2, 2), (3, 0), (2, -2), (0, -3), (-2, -2), (-3, 0), (-2, 2)):
+                d.point((cx + dx, cy + dy + 1), fill=PAL1[5])
+                d.line((cx + dx, cy + dy, cx + dx + 1, cy + dy), fill=PAL1[4])
         elif block == 2:
             draw_board_disc(d, 0, y0, is_white=False, last_move=False)
         elif block == 3:
@@ -835,7 +835,8 @@ def build_board_cells() -> None:
             d.ellipse([cx - 10, cy - 10, cx + 10, cy + 9], outline=PAL1[14])
             d.ellipse([cx - 11, cy - 11, cx + 11, cy + 10], outline=PAL1[15])
 
-    to_indexed_exact(img, PAL1, transparent_zero=False).save(OUT / "board_cells.png")
+    filename = f"board_cells_{theme}.png" if theme else "board_cells.png"
+    to_indexed_exact(img, PAL1, transparent_zero=False).save(OUT / filename)
 
 
 def build_sprites() -> None:
@@ -884,7 +885,7 @@ def build_sprites() -> None:
         pad = pads[frame]
         col = (*hi_colors[frame], 255)
         sh = (*lo_colors[frame], 255)
-        arm = 5
+        arm = 6
         # Top-left
         cd.line([x0 + pad, pad, x0 + pad + arm, pad], fill=col)
         cd.line([x0 + pad, pad, x0 + pad, pad + arm], fill=col)
@@ -959,6 +960,8 @@ def build_font() -> None:
                     dst[tx + x, ty + y] = col
 
     out.save(OUT / "font_16bit.png")
+    digits = out.crop((0, 8, 80, 16))
+    digits.resize((80, 16), Image.Resampling.NEAREST).save(OUT / "scores.png")
 
 
 def build_dialog_box() -> None:
@@ -1148,6 +1151,39 @@ def build_splash_clover() -> None:
     out.save(OUT / "splash_clover.png")
 
 
+def build_expressions(sm: Image.Image, idx: int) -> None:
+    # Eyes and mouth anchors in each cropped portrait.
+    left, right, mouth, ink = [
+        ((17, 22), (28, 21), (23, 31), 12),
+        ((16, 26), (27, 24), (22, 32), 10),
+        ((17, 21), (26, 20), (22, 30), 6),
+        ((15, 24), (26, 22), (21, 32), 9),
+        ((17, 21), (31, 21), (24, 30), 8),
+    ][idx]
+    strip = Image.new("P", (48, 192))
+    strip.putpalette(sm.getpalette())
+    for frame in range(4):
+        face = sm.copy()
+        d = ImageDraw.Draw(face)
+        for (x, y), direction in ((left, 1), (right, -1)):
+            if frame == 3:  # Blink
+                d.ellipse((x - 3, y - 2, x + 3, y + 2), fill=2)
+                d.line([(x - 2, y), (x, y + 1), (x + 2, y)], fill=ink)
+            elif frame == 1:  # Surprise
+                d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=1, outline=ink)
+                d.point((x, y), fill=ink)
+            else:
+                slope = 1 if frame == 0 else -1
+                d.line((x - 2 * direction, y - 3, x + 2 * direction, y - 3 + slope), fill=ink)
+        x, y = mouth
+        if frame == 1:
+            d.ellipse((x - 1, y - 1, x + 1, y + 1), fill=ink)
+        elif frame == 2:
+            d.line([(x - 2, y), (x + 1, y), (x + 3, y - 2)], fill=ink)
+        strip.paste(face, (0, frame * 48))
+    strip.save(OUT / f"expressions_{idx}.png")
+
+
 def build_portraits() -> None:
     src_dir = ROOT / "assets" / "portraits"
     names = ["nyx", "lilith", "morgana", "reina", "donham"]
@@ -1159,6 +1195,7 @@ def build_portraits() -> None:
         lg.save(OUT / f"port_lg_{idx}.png")
         sm = quantize_portrait(im, 48, 12, tight_crop=True, fixed_tail=hud_tail)
         sm.save(OUT / f"port_sm_{idx}.png")
+        build_expressions(sm, idx)
 
 
 def rel_luminance(rgb: tuple[int, int, int]) -> float:
@@ -1180,7 +1217,8 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     build_bg_table()
     build_bg_title()
-    build_board_cells()
+    for theme in range(4):
+        build_board_cells(theme)
     build_sprites()
     build_font()
     build_dialog_box()

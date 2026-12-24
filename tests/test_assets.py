@@ -54,6 +54,9 @@ class TestPrepareAssets(unittest.TestCase):
         for idx in range(5):
             path = gen_dir / f"port_sm_{idx}.png"
             self.assertTrue(path.exists(), f"Missing {path}")
+            faces = Image.open(gen_dir / f"expressions_{idx}.png")
+            self.assertEqual(faces.size, (48, 192))
+            self.assertLess(max(faces.tobytes()), 13)
             im = Image.open(path)
             self.assertEqual(im.size, (48, 48))
             self.assertTrue(

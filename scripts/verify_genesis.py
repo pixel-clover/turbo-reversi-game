@@ -270,7 +270,7 @@ def main() -> int:
     assert f_board != f_vs, "Did not transition from VS Screen to Board!"
 
     # 3. Coach Hint (Gen C) -> capture sparkle + COACH!
-    tap(RETRO_JOYPAD_GEN_C, wait=6)
+    tap(RETRO_JOYPAD_GEN_C, wait=24)
     f_coach = save_snap("03_coach_hint.png")
     assert f_coach != f_board, "Coach hint did not appear!"
 
@@ -341,8 +341,9 @@ def main() -> int:
 
     # 8c. Save replay bookmark (Down), enter Replay (Gen C), analyze move (Gen C), return to Title (Gen B)
     tap(RETRO_JOYPAD_DOWN, wait=6)
-    tap(RETRO_JOYPAD_GEN_C, wait=10)
-    tap(RETRO_JOYPAD_GEN_C, wait=10)
+    tap(RETRO_JOYPAD_GEN_C, wait=55)
+    tap(RETRO_JOYPAD_LEFT, wait=6)
+    tap(RETRO_JOYPAD_GEN_C, wait=40)
     f_replay = save_snap("08c_replay.png")
     assert f_replay != f_puz_solved, "Did not enter Instant Replay from Puzzle Game Over!"
     tap(RETRO_JOYPAD_GEN_B, wait=55)
@@ -389,7 +390,8 @@ def main() -> int:
     tap(RETRO_JOYPAD_GEN_B, wait=55)
 
     # 13. Mid-Match Suspend & Resume: wrap to 1P FREE -> play 1 move -> Pause -> SAVE & QUIT -> CONTINUE -> Resume
-    tap(RETRO_JOYPAD_RIGHT, wait=4)
+    for _ in range(7):
+        tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_START, wait=55)
     tap(RETRO_JOYPAD_START, wait=55)
     run_frames(3, {RETRO_JOYPAD_GEN_A})
@@ -404,8 +406,8 @@ def main() -> int:
     assert f_resumed != f_cont, "Did not resume suspended match from CONTINUE!"
 
     # 13c. Play a move via Coach snap (Gen C x2 -> Gen A) after resume, then Undo (Gen B)
-    tap(RETRO_JOYPAD_GEN_C, wait=4)
-    tap(RETRO_JOYPAD_GEN_C, wait=4)
+    tap(RETRO_JOYPAD_GEN_C, wait=35)
+    tap(RETRO_JOYPAD_GEN_C, wait=8)
     run_frames(3, {RETRO_JOYPAD_GEN_A})
     run_frames(85)
     f_resumed_move = save_snap("13c_resumed_move.png")
@@ -414,6 +416,39 @@ def main() -> int:
     tap(RETRO_JOYPAD_GEN_B, wait=12)
     f_after_undo = save_snap("13d_after_undo.png")
     assert f_after_undo != f_resumed_move, "Undo did not update board after move!"
+
+    def score_pixels(frame: bytes) -> bytes:
+        width = state["width"]
+        return b"".join(frame[(y * width + 288) * 3:(y * width + 304) * 3]
+                        for y in (*range(32, 48), *range(56, 72)))
+
+    assert score_pixels(f_after_undo) == score_pixels(f_resumed), "Undo did not restore scores"
+    assert score_pixels(f_resumed_move) != score_pixels(f_resumed), "Scores never changed"
+
+    def quit_match() -> None:
+        tap(RETRO_JOYPAD_START, wait=8)
+        tap(RETRO_JOYPAD_UP, wait=5)
+        tap(RETRO_JOYPAD_GEN_A, wait=55)
+
+    quit_match()
+    tap(RETRO_JOYPAD_GEN_A, wait=12)
+    save_snap("14_setup.png")
+    tap(RETRO_JOYPAD_GEN_B, wait=8)
+    tap(RETRO_JOYPAD_UP, wait=8)
+    tap(RETRO_JOYPAD_GEN_A, wait=12)
+    save_snap("15_custom.png")
+    tap(RETRO_JOYPAD_GEN_B, wait=8)
+    challenge_frames = set()
+    for mode in ("campaign", "boss", "rush", "survival", "blitz"):
+        tap(RETRO_JOYPAD_UP, wait=8)
+        tap(RETRO_JOYPAD_START, wait=55)
+        if mode != "rush":
+            if mode == "campaign":
+                save_snap("16_chapter.png")
+            tap(RETRO_JOYPAD_START, wait=45)
+        challenge_frames.add(save_snap(f"17_{mode}.png"))
+        quit_match()
+    assert len(challenge_frames) == 5, "Challenge screens did not change"
 
     assert state["audio_nonzero"] > 0, "No non-zero YM2612/PSG audio received from libretro core!"
     assert state["audio_peak"] > 500, f"Audio peak too low: {state['audio_peak']}"

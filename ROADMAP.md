@@ -16,14 +16,16 @@ This document tracks the implemented features and planned work for Turbo Reversi
 - [x] Standard, XOT (eight balanced openings), and Handicap starting positions
 - [x] Four-step undo stack, CPU-vs-CPU demo mode, and in-game pause menu
 - [x] Full match replay with step-by-step playback and post-match move analysis
-- [ ] Custom Arcade rules (skill charge counts and obstacle density)
+- [x] Blitz, Survival, Puzzle Rush, Boss Battle, and a five-chapter campaign
+- [x] Unrated practice from replay analysis
+- [x] Custom Arcade rules (skill charge counts and obstacle density)
 
 ### AI and Rating
 
 - [x] Five difficulty levels from greedy play to alpha-beta search
 - [x] Symmetry-normalized opening book with 24 tournament lines
 - [x] Exact endgame solver (up to 10 empty squares on Level 4 and 12 on Level 5)
-- [x] On-demand Coach move hints
+- [x] Coach explanations and optional corner risk warnings
 - [x] Elo rating system (800 to 2400) with five rank tiers and win-streak tracking
 
 ### Graphics and UI
@@ -33,7 +35,9 @@ This document tracks the implemented features and planned work for Turbo Reversi
 - [x] Rival portraits for match intros, the HUD, and an unlockable Gallery
 - [x] Disc-flip animations, placement effects, screen shake, and victory fireworks
 - [x] Rival mood reactions during matches
-- [ ] Per-mood portrait expressions during gameplay
+- [x] Rival expressions and blinking during gameplay
+- [x] Directional disc flips, fast animation setting, and larger scores
+- [x] Separate mode selection and setup screens with an idle demo
 
 ### Audio
 

@@ -18,6 +18,7 @@ static Sprite *sprFirework[MAX_FX];
 static Sprite *sprFlips[MAX_FLIPS];
 
 static u16 boardTilesBase = TILE_USER_INDEX;
+static u16 scoreTilesBase;
 static u16 dialogTilesBase = TILE_USER_INDEX;
 static u16 damaskTilesBase = TILE_USER_INDEX;
 static u16 portraitTilesBase = TILE_USER_INDEX;
@@ -54,6 +55,13 @@ static const Palette *const PORT_SM_PAL[5] = {&pal_port_sm_0, &pal_port_sm_1,
                                               &pal_port_sm_4};
 
 void render_apply_theme(void) {
+  static u8 loadedBoard = 255;
+  static const TileSet *const boards[] = {&ts_board_cells, &ts_board_1,
+                                          &ts_board_2, &ts_board_3};
+  if (loadedBoard != saveData.themeIndex) {
+    loadedBoard = saveData.themeIndex % NUM_THEMES;
+    VDP_loadTileSet(boards[loadedBoard], boardTilesBase, DMA);
+  }
   u16 pal[64];
   u8 i;
   const ThemeDef *t = themes_get(saveData.themeIndex);
@@ -112,7 +120,14 @@ static void load_hud_portrait(u8 rivalIdx) {
   u16 r, c;
   if (rivalIdx >= 5)
     rivalIdx = 0;
+  static const TileSet *const faces[] = {&ts_faces_0, &ts_faces_1, &ts_faces_2,
+                                         &ts_faces_3, &ts_faces_4};
+  static u8 lastFace;
+  u8 face = gGame.screen == SMODE_PLAYING ? gGame.rivalMood : MOOD_IDLE;
+  if (gGame.screen == SMODE_PLAYING && (animTick % 180) < 5)
+    face = 4;
   if (loadedHudRival != rivalIdx) {
+    VDP_loadTileSet(faces[rivalIdx], portraitTilesBase + 36, DMA);
     VDP_loadTileSet(PORT_SM_TS[rivalIdx], portraitTilesBase, DMA);
     if (!suppressPalWrites) {
       PAL_setColors(48, PORT_SM_PAL[rivalIdx]->data, 13, CPU);
@@ -120,14 +135,16 @@ static void load_hud_portrait(u8 rivalIdx) {
     loadedHudRival = rivalIdx;
     hudPortraitMapped = FALSE;
   }
-  if (hudPortraitMapped)
+  if (hudPortraitMapped && lastFace == face)
     return;
+  lastFace = face;
   for (r = 0; r < 6; r++) {
     for (c = 0; c < 6; c++) {
-      VDP_setTileMapXY(BG_A,
-                       TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE,
-                                      portraitTilesBase + r * 6 + c),
-                       (u16)(30 + c), (u16)(12 + r));
+      VDP_setTileMapXY(
+          BG_A,
+          TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE,
+                         portraitTilesBase + face * 36 + r * 6 + c),
+          (u16)((gGame.screen == SMODE_TITLE ? 26 : 30) + c), (u16)(12 + r));
     }
   }
   hudPortraitMapped = TRUE;
@@ -290,14 +307,35 @@ static void draw_dialog_box(u16 x, u16 y, u16 w, u16 h) {
 }
 
 static void format_timer(char *buf, u32 frames) {
-  if (gGame.timeOpt == TIME_NONE || gGame.gameMode == GMODE_PUZZLE) {
-    sprintf(buf, "--:--");
-  } else {
-    u32 fps = (u32)reversi_fps();
-    u32 totalSec = (frames + fps - 1) / fps;
-    u32 min = totalSec / 60;
-    u32 sec = totalSec % 60;
-    sprintf(buf, "%02lu:%02lu", (unsigned long)min, (unsigned long)sec);
+
+  u32 fps = (u32)reversi_fps();
+  u32 totalSec = (frames + fps - 1) / fps;
+  u32 min = totalSec / 60;
+  u32 sec = totalSec % 60;
+  sprintf(buf, "%02lu:%02lu", (unsigned long)min, (unsigned long)sec);
+}
+
+static void draw_score(u8 player, u16 score, u16 y) {
+  bool active = gGame.currentPlayer == player;
+  u16 palette = active ? PAL3 : PAL0;
+  char clock[10];
+  VDP_setTextPalette(palette);
+  VDP_drawTextBGFill(BG_A,
+                     player == CELL_BLACK ? (active ? ">BLK" : " BLK")
+                                          : (active ? ">WHT" : " WHT"),
+                     30, y, 6);
+  if (gGame.timeOpt != TIME_NONE || gGame.challenge == BLITZ) {
+    format_timer(clock, gGame.timeFrames[player]);
+    if (gGame.timeFrames[player] <= 30UL * reversi_fps())
+      VDP_setTextPalette(PAL2);
+    VDP_drawTextBGFill(BG_A, clock, 30, y + 1, 6);
+  } else
+    VDP_drawTextBGFill(BG_A, active ? "TURN" : "", 30, y + 1, 6);
+  for (u8 i = 0; i < 4; i++) {
+    u16 tile =
+        scoreTilesBase + (i / 2) * 10 + ((i & 1) ? score % 10 : score / 10);
+    VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(palette, FALSE, FALSE, FALSE, tile),
+                     36 + (i & 1), y + i / 2);
   }
 }
 
@@ -308,34 +346,17 @@ static void draw_hud(void) {
   u8 stPal = PAL0;
 
   VDP_setTextPalette(PAL3);
-  VDP_drawTextBG(BG_A, "TURBO REV", 29, 2);
+  if (gGame.challenge == RUSH || gGame.challenge == SURVIVAL) {
+    format_timer(tbuf, gGame.runFrames);
+    if (gGame.runFrames <= 30UL * reversi_fps())
+      VDP_setTextPalette(PAL2);
+    sprintf(buf, "%02u  %s", gGame.stage, tbuf);
+  } else
+    sprintf(buf, "MOVES  %02u", gGame.legalCount);
+  VDP_drawTextBGFill(BG_A, buf, 29, 2, 9);
 
-  /* Black & White score bays */
-  VDP_setTextPalette((gGame.currentPlayer == CELL_BLACK) ? PAL3 : PAL0);
-  sprintf(buf, "%cBLK %02u", (gGame.currentPlayer == CELL_BLACK) ? '>' : ' ',
-          gGame.countBlack);
-  VDP_drawTextBGFill(BG_A, buf, 30, 4, 8);
-
-  format_timer(tbuf, gGame.timeFrames[CELL_BLACK]);
-  VDP_setTextPalette((gGame.timeOpt != TIME_NONE &&
-                      gGame.gameMode != GMODE_PUZZLE &&
-                      gGame.timeFrames[CELL_BLACK] <= 30UL * (u32)reversi_fps())
-                         ? PAL2
-                         : PAL0);
-  VDP_drawTextBGFill(BG_A, tbuf, 31, 5, 7);
-
-  VDP_setTextPalette((gGame.currentPlayer == CELL_WHITE) ? PAL3 : PAL0);
-  sprintf(buf, "%cWHT %02u", (gGame.currentPlayer == CELL_WHITE) ? '>' : ' ',
-          gGame.countWhite);
-  VDP_drawTextBGFill(BG_A, buf, 30, 7, 8);
-
-  format_timer(tbuf, gGame.timeFrames[CELL_WHITE]);
-  VDP_setTextPalette((gGame.timeOpt != TIME_NONE &&
-                      gGame.gameMode != GMODE_PUZZLE &&
-                      gGame.timeFrames[CELL_WHITE] <= 30UL * (u32)reversi_fps())
-                         ? PAL2
-                         : PAL0);
-  VDP_drawTextBGFill(BG_A, tbuf, 31, 8, 7);
+  draw_score(CELL_BLACK, gGame.countBlack, 4);
+  draw_score(CELL_WHITE, gGame.countWhite, 7);
 
   /* Balance bar */
   {
@@ -398,15 +419,15 @@ static void draw_hud(void) {
               (unsigned)((gGame.replayBestMove >> 3) + 1));
       VDP_drawTextBGFill(BG_A, buf, 28, 21, 10);
       VDP_setTextPalette(vPal);
-      VDP_drawTextBGFill(BG_A, verdict, 28, 22, 10);
+      VDP_drawTextBGFill(BG_A, verdict, 28, 20, 10);
     } else {
       VDP_setTextPalette(PAL3);
       VDP_drawTextBGFill(BG_A, gGame.replayAuto ? "AUTO PLAY" : "STEP MODE", 28,
                          21, 10);
-      VDP_drawTextBGFill(BG_A, "", 28, 22, 10);
     }
     VDP_setTextPalette(PAL0);
-    VDP_drawTextBGFill(BG_A, "L/R:STEP", 28, 23, 10);
+    VDP_drawTextBGFill(
+        BG_A, gGame.replayAnalysisValid ? "UP:RETRY" : "L/R:STEP", 28, 23, 10);
     VDP_drawTextBGFill(BG_A, "A:AU C:AN", 28, 24, 10);
     VDP_drawTextBGFill(BG_A, "B/ST:EXIT", 28, 25, 10);
     return;
@@ -444,7 +465,7 @@ static void draw_hud(void) {
       stPal = PAL3;
       break;
     case STATUS_PASS:
-      st = "PASS!!";
+      st = gGame.currentPlayer == CELL_BLACK ? "WHITE PASS" : "BLACK PASS";
       stPal = PAL2;
       break;
     case STATUS_HURRY:
@@ -472,7 +493,7 @@ static void draw_hud(void) {
       stPal = PAL3;
       break;
     case STATUS_COACH:
-      st = "COACH!";
+      st = gGame.coachReason;
       stPal = PAL3;
       break;
     case STATUS_PUZ_SOLVED:
@@ -534,7 +555,10 @@ static void draw_hud(void) {
     u8 rowNum = (u8)(gGame.cursorRow + 1);
     if (fcnt > 0) {
       VDP_setTextPalette(PAL3);
-      if (pos == 0 || pos == 7 || pos == 56 || pos == 63) {
+      if (gGame.danger && saveData.hintsEnabled) {
+        VDP_setTextPalette(PAL2);
+        sprintf(buf, "CORNER RISK");
+      } else if (pos == 0 || pos == 7 || pos == 56 || pos == 63) {
         sprintf(buf, "%c%u CORNER!", colCh, rowNum);
       } else {
         sprintf(buf, "%c%u +%u FLIP", colCh, rowNum, fcnt);
@@ -559,10 +583,11 @@ static void draw_hud(void) {
                      : (gGame.arcadeSkill == SKILL_SWAP) ? "SWAP"
                                                          : "SMSH";
     VDP_setTextPalette(gGame.skillUsed ? PAL2 : PAL3);
-    sprintf(buf, "SKL:%s %s", sk, gGame.skillUsed ? "--" : "OK");
+    sprintf(buf, "SKL:%s %u", sk, gGame.chargesLeft);
     VDP_drawTextBGFill(BG_A, buf, 28, 23, 11);
     VDP_setTextPalette(PAL0);
-    VDP_drawTextBGFill(BG_A, "A:PUT B:UN", 28, 24, 10);
+    VDP_drawTextBGFill(BG_A, reversi_undo_locked() ? "A:PLACE" : "A:PUT B:UN",
+                       28, 24, 10);
     VDP_drawTextBGFill(BG_A, "C:SKL ST:M", 28, 25, 10);
   } else if (gGame.gameMode == GMODE_PUZZLE) {
     VDP_setTextPalette(PAL3);
@@ -581,14 +606,70 @@ static void draw_hud(void) {
     VDP_setTextPalette(PAL3);
     VDP_drawTextBGFill(BG_A, "2P LOCAL", 28, 23, 11);
     VDP_setTextPalette(PAL0);
-    VDP_drawTextBGFill(BG_A, "A:PUT B:UN", 28, 24, 10);
+    VDP_drawTextBGFill(BG_A, reversi_undo_locked() ? "A:PLACE" : "A:PUT B:UN",
+                       28, 24, 10);
     VDP_drawTextBGFill(BG_A, "C:AI ST:MN", 28, 25, 10);
   } else {
-    sprintf(buf, "ELO:%4u", saveData.elo);
+    if (gGame.challenge == CAMPAIGN)
+      sprintf(buf, "CHAPTER %u", gGame.stage + 1);
+    else if (gGame.challenge == BLITZ)
+      sprintf(buf, "BLITZ");
+    else if (gGame.challenge == SURVIVAL)
+      sprintf(buf, "SURVIVAL");
+    else if (gGame.challenge == PRACTICE)
+      sprintf(buf, "PRACTICE");
+    else
+      sprintf(buf, "ELO:%4u", saveData.elo);
     VDP_drawTextBGFill(BG_A, buf, 28, 23, 11);
-    VDP_drawTextBGFill(BG_A, "A:PUT B:UN", 28, 24, 10);
+    VDP_drawTextBGFill(BG_A, reversi_undo_locked() ? "A:PLACE" : "A:PUT B:UN",
+                       28, 24, 10);
     VDP_drawTextBGFill(BG_A, "C:AI ST:MN", 28, 25, 10);
   }
+}
+
+static void draw_home(void) {
+  static const char *const names[] = {
+      "SINGLE PLAYER", "TOURNAMENT",  "PUZZLES",  "ARCADE",
+      "TWO PLAYERS",   "DEMO",        "GALLERY",  "JUKEBOX",
+      "SAVE DATA",     "CONTINUE",    "BLITZ",    "SURVIVAL",
+      "PUZZLE RUSH",   "BOSS BATTLE", "CAMPAIGN", "CUSTOM ARCADE"};
+  static const char *const tips[] = {
+      "A:SETUP  START:PLAY", "A:SETUP  START:PLAY",  "A:SETUP  START:PLAY",
+      "A:SETUP  START:PLAY", "A:SETUP  START:PLAY",  "CPU VS CPU",
+      "RIVAL PORTRAITS",     "MUSIC AND EFFECTS",    "SAVES AND REPLAYS",
+      "RESUME MATCH",        "60 SEC PER SIDE",      "5 MIN FOR ALL RIVALS",
+      "3 MIN TO SOLVE",      "BOSS SHIELDS MOVE 10", "5 RIVALS  WIN TO ADVANCE",
+      "A:RULES  START:PLAY"};
+  u8 selected = gGame.challenge ? 9 + gGame.challenge : gGame.gameMode;
+  u8 row, item = selected;
+  bool resume = save_has_suspend();
+  char buf[28];
+  for (row = 0; row < 2; row++) {
+    item = (item + 15) % 16;
+    if (item == 9 && !resume)
+      item--;
+  }
+  for (row = 0; row < 5; row++) {
+    VDP_setTextPalette(item == selected ? PAL3 : PAL0);
+    sprintf(buf, "%c %s", item == selected ? '>' : ' ', names[item]);
+    VDP_drawTextBGFill(BG_A, buf, 8, 11 + row * 2, 17);
+    item = (item + 1) % 16;
+    if (item == 9 && !resume)
+      item++;
+  }
+  VDP_setTextPalette(PAL3);
+  if (gGame.challenge == CAMPAIGN) {
+    sprintf(buf, "B:CHAPTER %u  START:GO", gGame.chapter + 1);
+    VDP_drawTextBGFill(BG_A, buf, 8, 21, 24);
+  } else
+    VDP_drawTextBGFill(BG_A, tips[selected], 8, 21, 24);
+  VDP_setTextPalette(PAL0);
+  VDP_drawTextBGFill(BG_A, gGame.fast ? "C:FLIPS FAST" : "C:FLIPS NORMAL", 8,
+                     23, 24);
+  VDP_drawTextBGFill(BG_A, "UP/DOWN   A/START:GO", 8, 25, 24);
+  load_hud_portrait(gGame.challenge == CAMPAIGN ? gGame.chapter
+                    : gGame.challenge == BOSS   ? 4
+                                                : gGame.aiLevel - 1);
 }
 
 static void draw_title_menu(void) {
@@ -636,6 +717,14 @@ static void draw_title_menu(void) {
     VDP_drawTextBGFill(BG_A, buf, 11, 7, 18);
   }
 
+  VDP_clearTextAreaBG(BG_A, 7, 11, 26, 15);
+  hudPortraitMapped = FALSE;
+  if (!gGame.setup) {
+    draw_home();
+    return;
+  }
+  if (gGame.challenge == CUSTOM)
+    modeStr = "CUSTOM ARCADE";
   VDP_setTextPalette((titleMenuRow == 0) ? PAL3 : PAL0);
   sprintf(buf, "%c MODE:  %-13s", (titleMenuRow == 0) ? '>' : ' ', modeStr);
   VDP_drawTextBGFill(BG_A, buf, 7, 11, 26);
@@ -695,9 +784,9 @@ static void draw_title_menu(void) {
 
   VDP_setTextPalette((titleMenuRow == 3) ? PAL3 : PAL0);
   if (gGame.gameMode == GMODE_ARCADE) {
-    const char *sk = (gGame.arcadeSkill == SKILL_SHIELD) ? "SHIELD (1X)"
-                     : (gGame.arcadeSkill == SKILL_SWAP) ? "SWAP   (1X)"
-                                                         : "SMASH  (1X)";
+    const char *sk = (gGame.arcadeSkill == SKILL_SHIELD) ? "SHIELD"
+                     : (gGame.arcadeSkill == SKILL_SWAP) ? "SWAP"
+                                                         : "SMASH";
     sprintf(buf, "%c SKILL: %-13s", (titleMenuRow == 3) ? '>' : ' ', sk);
   } else if (gGame.gameMode == GMODE_CONTINUE ||
              gGame.gameMode == GMODE_GALLERY ||
@@ -735,11 +824,20 @@ static void draw_title_menu(void) {
           saveData.soundEnabled ? "ON" : "OFF");
   VDP_drawTextBGFill(BG_A, buf, 7, 23, 26);
 
+  if (gGame.challenge == CUSTOM) {
+    VDP_setTextPalette(titleMenuRow == 2 ? PAL3 : PAL0);
+    sprintf(buf, "%c BLOCKS: %u", titleMenuRow == 2 ? '>' : ' ', gGame.blocks);
+    VDP_drawTextBGFill(BG_A, buf, 7, 15, 26);
+    VDP_setTextPalette(titleMenuRow == 4 ? PAL3 : PAL0);
+    sprintf(buf, "%c CHARGES: %u", titleMenuRow == 4 ? '>' : ' ',
+            gGame.charges);
+    VDP_drawTextBGFill(BG_A, buf, 7, 19, 26);
+  }
   {
     u16 verLen = (u16)strlen(GAME_VERSION_TAG);
     u16 verX = (u16)(33 - verLen);
     VDP_setTextPalette(PAL2);
-    VDP_drawTextBGFill(BG_A, "PRESS A/START", 7, 25, (u16)(verX - 7));
+    VDP_drawTextBGFill(BG_A, "A:PLAY B:BACK", 7, 25, (u16)(verX - 7));
     VDP_setTextPalette(PAL0);
     VDP_drawTextBG(BG_A, GAME_VERSION_TAG, verX, 25);
   }
@@ -763,7 +861,8 @@ static void draw_pause_overlay(void) {
   } else if (gGame.gameMode == GMODE_ARCADE) {
     sprintf(buf, "%c USE SKILL", (pauseMenuRow == 1) ? '>' : ' ');
   } else {
-    sprintf(buf, "%c UNDO MOVE", (pauseMenuRow == 1) ? '>' : ' ');
+    sprintf(buf, reversi_undo_locked() ? "%c NO UNDO" : "%c UNDO MOVE",
+            (pauseMenuRow == 1) ? '>' : ' ');
   }
   VDP_drawTextBGFill(BG_A, buf, 5, 7, 18);
 
@@ -796,7 +895,8 @@ static void draw_pause_overlay(void) {
   VDP_drawTextBGFill(BG_A, buf, 5, 19, 18);
 
   VDP_setTextPalette((pauseMenuRow == 8) ? PAL3 : PAL0);
-  sprintf(buf, "%c SAVE & QUIT", (pauseMenuRow == 8) ? '>' : ' ');
+  sprintf(buf, gGame.challenge ? "%c NO SUSPEND" : "%c SAVE & QUIT",
+          (pauseMenuRow == 8) ? '>' : ' ');
   VDP_drawTextBGFill(BG_A, buf, 5, 21, 18);
 
   VDP_setTextPalette((pauseMenuRow == 9) ? PAL3 : PAL0);
@@ -810,7 +910,12 @@ static void draw_gameover_overlay(void) {
   char buf[22];
   const char *headline = "DRAW GAME!";
   u8 headPal = PAL3;
-  if (gGame.gameMode == GMODE_PUZZLE) {
+  if (gGame.challenge == RUSH)
+    headline = "RUSH COMPLETE";
+  else if (gGame.challenge == CAMPAIGN && gGame.stage == 4 &&
+           gGame.winner == gGame.humanColor)
+    headline = "CHAMPION!";
+  else if (gGame.gameMode == GMODE_PUZZLE) {
     headline = gGame.puzzleSolved ? "PUZZLE SOLVED!" : "OUT OF MOVES!";
     headPal = gGame.puzzleSolved ? PAL3 : PAL2;
   } else if (gGame.status == STATUS_TIME_OVER) {
@@ -831,8 +936,19 @@ static void draw_gameover_overlay(void) {
   sprintf(buf, "BLK %02u - WHT %02u", gGame.countBlack, gGame.countWhite);
   VDP_drawTextBG(BG_A, buf, 6, 8);
 
-  if (gGame.gameMode == GMODE_1P || gGame.gameMode == GMODE_TOURNEY ||
-      gGame.gameMode == GMODE_ARCADE) {
+  if (gGame.challenge) {
+    if (gGame.challenge == RUSH)
+      sprintf(buf, "SOLVED: %u", gGame.stage);
+    else if (gGame.challenge == SURVIVAL)
+      sprintf(buf, "WINS: %u",
+              gGame.stage + (gGame.winner == gGame.humanColor));
+    else if (gGame.challenge == CAMPAIGN)
+      sprintf(buf, "CHAPTER %u OF 5", gGame.stage + 1);
+    else
+      sprintf(buf, "UNRATED");
+    VDP_drawTextBG(BG_A, buf, 6, 10);
+  } else if (gGame.gameMode == GMODE_1P || gGame.gameMode == GMODE_TOURNEY ||
+             gGame.gameMode == GMODE_ARCADE) {
     u8 lvl = reversi_active_ai_level();
     u8 idx = (u8)(lvl - 1);
     VDP_setTextPalette(PAL3);
@@ -866,7 +982,13 @@ static void draw_gameover_overlay(void) {
   }
 
   VDP_setTextPalette(PAL2);
-  if (gGame.gameMode == GMODE_PUZZLE && gGame.puzzleSolved) {
+  if (gGame.challenge == PRACTICE)
+    VDP_drawTextBG(BG_A, "A/ST: TITLE", 5, 17);
+  else if (gGame.winner == gGame.humanColor &&
+           (gGame.challenge == SURVIVAL ||
+            (gGame.challenge == CAMPAIGN && gGame.stage < 4)))
+    VDP_drawTextBG(BG_A, "A/ST: NEXT RIVAL", 5, 17);
+  else if (gGame.gameMode == GMODE_PUZZLE && gGame.puzzleSolved) {
     VDP_drawTextBG(BG_A, "A/ST: NEXT PUZZLE", 5, 17);
   } else if (gGame.gameMode == GMODE_TOURNEY &&
              gGame.winner == gGame.humanColor && gGame.tourneyStage < 3) {
@@ -916,11 +1038,18 @@ static void draw_vs_screen(void) {
   VDP_drawTextBG(BG_A, buf, (u16)(20 - (strlen(buf) >> 1)), 19);
 
   VDP_setTextPalette(PAL0);
-  sprintf(buf, "%s (ELO %u)", ai_title_name(lvl), ai_elo(lvl));
+  if (gGame.challenge == CAMPAIGN)
+    sprintf(buf, "CHAPTER %u / 5", lvl);
+  else
+    sprintf(buf, "%s (ELO %u)", ai_title_name(lvl), ai_elo(lvl));
   VDP_drawTextBG(BG_A, buf, (u16)(20 - (strlen(buf) >> 1)), 21);
 
   VDP_setTextPalette(PAL3);
-  sprintf(buf, "\"%s\"", ai_vs_quote(lvl));
+  static const char *const story[] = {
+      "FIRST, BEAT MY OPENING.", "CAN YOU GUARD THE EDGE?",
+      "I CLAIM ONE CORNER.", "TWO CORNERS ARE MINE.", "TAKE MY CROWN."};
+  sprintf(buf, "\"%s\"",
+          gGame.challenge == CAMPAIGN ? story[lvl - 1] : ai_vs_quote(lvl));
   VDP_drawTextBG(BG_A, buf, (u16)(20 - (strlen(buf) >> 1)), 23);
 
   VDP_setTextPalette(PAL2);
@@ -1152,7 +1281,6 @@ void render_init(void) {
   if (img_bg_title.tileset->numTile > bgMax)
     bgMax = img_bg_title.tileset->numTile;
   boardTilesBase = (u16)(TILE_USER_INDEX + bgMax);
-  VDP_loadTileSet(&ts_board_cells, boardTilesBase, DMA);
 
   dialogTilesBase = (u16)(boardTilesBase + ts_board_cells.numTile);
   VDP_loadTileSet(&ts_dialog_box, dialogTilesBase, DMA);
@@ -1160,7 +1288,9 @@ void render_init(void) {
   damaskTilesBase = (u16)(dialogTilesBase + ts_dialog_box.numTile);
   VDP_loadTileSet(&ts_damask, damaskTilesBase, DMA);
 
-  portraitTilesBase = (u16)(damaskTilesBase + ts_damask.numTile);
+  scoreTilesBase = (u16)(damaskTilesBase + ts_damask.numTile);
+  VDP_loadTileSet(&ts_scores, scoreTilesBase, DMA);
+  portraitTilesBase = scoreTilesBase + ts_scores.numTile;
 
   sprCursor =
       SPR_addSprite(&spr_cursor, 0, 0, TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
@@ -1281,9 +1411,12 @@ void render_frame(void) {
           fadePal[16 + k] = pal_splash_clover.data[k];
         fadePal[16] = 0x0EEE;
         draw_splash_screen();
-      } else if (gGame.screen == SMODE_TITLE)
+      } else if (gGame.screen == SMODE_TITLE) {
         draw_title_menu();
-      else if (gGame.screen == SMODE_VS) {
+        if (loadedHudRival < 5)
+          for (k = 0; k < 13; k++)
+            fadePal[48 + k] = PORT_SM_PAL[loadedHudRival]->data[k];
+      } else if (gGame.screen == SMODE_VS) {
         u8 rIdx = (u8)(reversi_active_ai_level() - 1);
         draw_vs_screen();
         for (k = 0; k < 16; k++)
@@ -1403,6 +1536,10 @@ void render_frame(void) {
       fLeft = (u8)(97 - cyc);
     fRight = (u8)(12 - fLeft);
 
+    if ((animTick & 31) == 0)
+      PAL_setColor(11, (animTick & 32)
+                           ? 0x08EF
+                           : themes_get(saveData.themeIndex)->pal[11]);
     if (menuDirty) {
       draw_title_menu();
       menuDirty = FALSE;
@@ -1420,6 +1557,10 @@ void render_frame(void) {
     return;
   }
 
+  if (gGame.screen == SMODE_PLAYING && (animTick & 15) == 0)
+    PAL_setColor(31, (animTick & 16)
+                         ? 0x0EEE
+                         : themes_get(saveData.themeIndex)->pal[31]);
   if (gGame.boardDirty) {
     redraw_board();
   }
@@ -1513,7 +1654,7 @@ void render_frame(void) {
   }
 
   if (gGame.placeAnim.active) {
-    static const s8 dropOffset[4] = {3, 2, 1, 0};
+    static const s8 dropOffset[4] = {6, 0, 2, 0};
     s16 px = (s16)(16 + (gGame.placeAnim.pos & 7) * 24);
     s16 py = (s16)(16 + (gGame.placeAnim.pos >> 3) * 24 -
                    dropOffset[gGame.placeAnim.step & 3]);
