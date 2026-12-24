@@ -109,6 +109,7 @@ typedef struct {
   u8 chargesLeft;
   u8 shieldPos;
   u8 shieldOwner;
+  u8 historyLen, bestFlipCount, bestFlipMove, skillCount;
   bool valid;
 } UndoSnapshot;
 
@@ -134,6 +135,7 @@ typedef struct {
   const char *coachReason;
   ScreenMode screen;
   GameMode gameMode;
+  u8 resumedSlot;
   u8 aiLevel;      /* 1..5 */
   u8 tourneyStage; /* 0..3 */
   u8 puzzleIndex;  /* 0..11 */

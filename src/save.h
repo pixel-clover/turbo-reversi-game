@@ -25,6 +25,17 @@ typedef struct {
   bool fastFlips;
 } SaveData;
 
+// Up to three charges in Custom Arcade, or one skill per side in Boss Battle.
+#define MAX_SKILLS 3
+typedef struct {
+  u8 ply, pos, effect;
+} SkillEvent;
+
+typedef struct {
+  u8 count;
+  SkillEvent events[MAX_SKILLS];
+} SkillHistory;
+
 typedef struct {
   u8 gameMode;
   u8 aiLevel;
@@ -54,6 +65,7 @@ typedef struct {
   u8 historyPos[64];
   u8 historyPlayer[64];
   s8 scoreDiffHist[64];
+  SkillHistory skills;
 } SuspendData;
 
 typedef struct {
@@ -70,6 +82,8 @@ typedef struct {
   u8 historyPos[64];
   u8 historyPlayer[64];
   s8 scoreDiffHist[64];
+  SkillHistory skills;
+  u8 bonusMask[64];
 } ReplayBookmark;
 
 extern SaveData saveData;

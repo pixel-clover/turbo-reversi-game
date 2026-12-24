@@ -184,7 +184,7 @@ def main() -> int:
 
     @INPUT_STATE_CB
     def input_state_cb(port: int, device: int, index: int, btn_id: int) -> int:
-        if port == 0 and device == RETRO_DEVICE_JOYPAD and btn_id in state["buttons"]:
+        if port == state.get("port", 0) and device == RETRO_DEVICE_JOYPAD and btn_id in state["buttons"]:
             return 1
         return 0
 
@@ -484,6 +484,23 @@ def main() -> int:
         tap(RETRO_JOYPAD_GEN_A, wait=55)
 
     quit_match()
+    # After Black plays D3, only the second pad may answer with C3.
+    for _ in range(4):
+        tap(RETRO_JOYPAD_DOWN)
+    tap(RETRO_JOYPAD_START, wait=55)
+    tap(RETRO_JOYPAD_GEN_A, wait=45)
+    black = score_pixels(save_snap("13e_black.png"))
+    tap(RETRO_JOYPAD_LEFT)
+    tap(RETRO_JOYPAD_GEN_A, wait=45)
+    assert score_pixels(state["frame_rgb"]) == black, "First pad played for White"
+    state["port"] = 1
+    tap(RETRO_JOYPAD_LEFT)
+    tap(RETRO_JOYPAD_GEN_A, wait=45)
+    assert score_pixels(save_snap("13f_white.png")) != black, "Second pad failed to move"
+    state["port"] = 0
+    quit_match()
+    for _ in range(4):
+        tap(RETRO_JOYPAD_UP)
     tap(RETRO_JOYPAD_GEN_A, wait=12)
     save_snap("14_setup.png")
     tap(RETRO_JOYPAD_GEN_B, wait=8)

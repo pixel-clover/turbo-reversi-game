@@ -790,7 +790,7 @@ static void handle_savedata(u16 just) {
 }
 
 int main(bool hardReset) {
-  u16 prevJoy = 0;
+  u16 prevJoy[2] = {0, 0};
 
   (void)hardReset;
 
@@ -807,24 +807,18 @@ int main(bool hardReset) {
     bool wasSplash = gGame.screen == SMODE_SPLASH;
     u16 curr1 = JOY_readJoypad(JOY_1);
     u16 curr2 = JOY_readJoypad(JOY_2);
-    u16 curr = curr1;
-    if (gGame.screen == SMODE_PLAYING && gGame.gameMode == GMODE_2P &&
-        gGame.currentPlayer == CELL_WHITE) {
-      curr = curr1 | curr2;
-    }
-    if (gGame.screen == SMODE_PLAYING && reversi_is_human_turn()) {
-      u16 mouseJoy =
-          (gGame.gameMode == GMODE_2P && gGame.currentPlayer == CELL_WHITE &&
-           JOY_getJoypadType(JOY_2) == JOY_TYPE_MOUSE)
-              ? JOY_2
-              : JOY_1;
-      if (poll_mouse_board(mouseJoy)) {
-        curr &= (u16)(~BUTTON_DIR);
-      }
-    }
+    bool second =
+        (gGame.screen == SMODE_PLAYING || gGame.screen == SMODE_PAUSED) &&
+        gGame.gameMode == GMODE_2P && gGame.currentPlayer == CELL_WHITE &&
+        JOY_getJoypadType(JOY_2) != JOY_TYPE_UNKNOWN;
+    u16 curr = second ? curr2 : curr1;
+    if (gGame.screen == SMODE_PLAYING && reversi_is_human_turn() &&
+        poll_mouse_board(second ? JOY_2 : JOY_1))
+      curr &= (u16)(~BUTTON_DIR);
     {
-      u16 just = curr & (u16)(~prevJoy);
-      prevJoy = curr;
+      u16 just = curr & (u16)~prevJoy[second ? 1 : 0];
+      prevJoy[0] = curr1;
+      prevJoy[1] = curr2;
 
       switch (gGame.screen) {
       case SMODE_SPLASH:

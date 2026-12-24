@@ -110,8 +110,43 @@ static void sram_write_u32(u32 off, u32 val) {
   SRAM_writeByte(off + 3, (u8)(val & 0xFF));
 }
 
+static u16 skill_checksum(const SkillHistory *log) {
+  u16 sum = log->count;
+  for (u8 i = 0; i < log->count; i++) {
+    const SkillEvent *e = &log->events[i];
+    sum += (i + 1) * (e->ply * 3 + e->pos * 5 + e->effect * 7);
+  }
+  return sum;
+}
+
+static void write_skills(u32 *off, const SkillHistory *log) {
+  SRAM_writeByte((*off)++, log->count);
+  for (u8 i = 0; i < log->count; i++) {
+    const SkillEvent *e = &log->events[i];
+    SRAM_writeByte((*off)++, e->ply);
+    SRAM_writeByte((*off)++, e->pos);
+    SRAM_writeByte((*off)++, e->effect);
+  }
+}
+
+static bool read_skills(u32 *off, SkillHistory *log, u8 moves) {
+  log->count = SRAM_readByte((*off)++);
+  if (log->count > MAX_SKILLS)
+    return FALSE;
+  for (u8 i = 0; i < log->count; i++) {
+    SkillEvent *e = &log->events[i];
+    e->ply = SRAM_readByte((*off)++);
+    e->pos = SRAM_readByte((*off)++);
+    e->effect = SRAM_readByte((*off)++);
+    if (e->ply > moves || e->pos >= 64 || e->effect > 3 ||
+        (i && e->ply < log->events[i - 1].ply))
+      return FALSE;
+  }
+  return TRUE;
+}
+
 static u16 compute_suspend_checksum(const SuspendData *s) {
-  u16 sum = 0x5355;
+  u16 sum = 0x5355 + skill_checksum(&s->skills);
   u16 i;
   sum = (u16)(sum + s->gameMode * 3 + s->aiLevel * 5 + s->tourneyStage * 7 +
               s->puzzleIndex * 11);
@@ -137,7 +172,7 @@ static u16 compute_suspend_checksum(const SuspendData *s) {
 }
 
 static u16 compute_replay_checksum(const ReplayBookmark *r) {
-  u16 sum = 0x5250;
+  u16 sum = 0x5250 + skill_checksum(&r->skills);
   u16 i;
   sum = (u16)(sum + r->gameMode * 3 + r->aiLevel * 5 + r->humanColor * 7 +
               r->winner * 11);
@@ -145,6 +180,7 @@ static u16 compute_replay_checksum(const ReplayBookmark *r) {
       (u16)(sum + r->countBlack * 13 + r->countWhite * 17 +
             r->bestFlipCount * 19 + r->bestFlipMove * 23 + r->historyLen * 29);
   for (i = 0; i < 64; i++) {
+    sum += r->bonusMask[i] * (i + 1) * 17;
     sum = (u16)(sum + (u16)r->startBoard[i] * (i + 1));
     sum = (u16)(sum + (u16)r->historyPos[i] * 7);
     sum = (u16)(sum + (u16)r->historyPlayer[i] * 11);
@@ -416,7 +452,7 @@ void save_suspend_store_slot(u8 slot, const SuspendData *s) {
   SRAM_writeByte(off++, SUSP_MAGIC_0);
   SRAM_writeByte(off++, SUSP_MAGIC_1);
   SRAM_writeByte(off++, SUSP_MAGIC_2);
-  SRAM_writeByte(off++, SUSP_MAGIC_3);
+  SRAM_writeByte(off++, s->skills.count ? '2' : SUSP_MAGIC_3);
   SRAM_writeByte(off++, s->gameMode);
   SRAM_writeByte(off++, s->aiLevel);
   SRAM_writeByte(off++, s->tourneyStage);
@@ -453,6 +489,8 @@ void save_suspend_store_slot(u8 slot, const SuspendData *s) {
     SRAM_writeByte(off++, s->historyPlayer[i]);
   for (i = 0; i < 64; i++)
     SRAM_writeByte(off++, (u8)s->scoreDiffHist[i]);
+  if (s->skills.count)
+    write_skills(&off, &s->skills);
   sram_write_u16(off, sum);
   SRAM_disable();
 
@@ -477,7 +515,7 @@ bool save_suspend_load_slot(u8 slot, SuspendData *out) {
   m2 = SRAM_readByte(off++);
   m3 = SRAM_readByte(off++);
   if (m0 != SUSP_MAGIC_0 || m1 != SUSP_MAGIC_1 || m2 != SUSP_MAGIC_2 ||
-      m3 != SUSP_MAGIC_3) {
+      (m3 != SUSP_MAGIC_3 && m3 != '2')) {
     SRAM_disable();
     suspendValid[slot] = FALSE;
     return FALSE;
@@ -518,9 +556,15 @@ bool save_suspend_load_slot(u8 slot, SuspendData *out) {
     out->historyPlayer[i] = SRAM_readByte(off++);
   for (i = 0; i < 64; i++)
     out->scoreDiffHist[i] = (s8)SRAM_readByte(off++);
+  out->skills.count = 0;
+  bool valid = m3 != '2' || read_skills(&off, &out->skills, out->historyLen);
   stored = sram_read_u16(off);
   SRAM_disable();
 
+  if (!valid) {
+    suspendValid[slot] = FALSE;
+    return FALSE;
+  }
   calc = compute_suspend_checksum(out);
   if (stored != calc || out->gameMode > 4 || out->historyLen > 64) {
     suspendValid[slot] = FALSE;
@@ -579,6 +623,9 @@ void save_replay_store_slot(u8 slot, const ReplayBookmark *r) {
   u32 off;
   u16 sum = compute_replay_checksum(r);
   u8 i;
+  bool extended = r->skills.count != 0;
+  for (i = 0; i < 64 && !extended; i++)
+    extended = r->bonusMask[i] != 0;
 
   if (slot >= NUM_REPLAY_SLOTS)
     slot = 0;
@@ -588,7 +635,7 @@ void save_replay_store_slot(u8 slot, const ReplayBookmark *r) {
   SRAM_writeByte(off++, RPL_MAGIC_0);
   SRAM_writeByte(off++, RPL_MAGIC_1);
   SRAM_writeByte(off++, RPL_MAGIC_2);
-  SRAM_writeByte(off++, RPL_MAGIC_3);
+  SRAM_writeByte(off++, extended ? '2' : RPL_MAGIC_3);
   SRAM_writeByte(off++, r->gameMode);
   SRAM_writeByte(off++, r->aiLevel);
   SRAM_writeByte(off++, r->humanColor);
@@ -606,6 +653,11 @@ void save_replay_store_slot(u8 slot, const ReplayBookmark *r) {
     SRAM_writeByte(off++, r->historyPlayer[i]);
   for (i = 0; i < 64; i++)
     SRAM_writeByte(off++, (u8)r->scoreDiffHist[i]);
+  if (extended) {
+    write_skills(&off, &r->skills);
+    for (i = 0; i < 64; i++)
+      SRAM_writeByte(off++, r->bonusMask[i]);
+  }
   sram_write_u16(off, sum);
   SRAM_disable();
 
@@ -628,7 +680,7 @@ bool save_replay_load_slot(u8 slot, ReplayBookmark *out) {
   m2 = SRAM_readByte(off++);
   m3 = SRAM_readByte(off++);
   if (m0 != RPL_MAGIC_0 || m1 != RPL_MAGIC_1 || m2 != RPL_MAGIC_2 ||
-      m3 != RPL_MAGIC_3) {
+      (m3 != RPL_MAGIC_3 && m3 != '2')) {
     SRAM_disable();
     replayValid[slot] = FALSE;
     return FALSE;
@@ -650,9 +702,20 @@ bool save_replay_load_slot(u8 slot, ReplayBookmark *out) {
     out->historyPlayer[i] = SRAM_readByte(off++);
   for (i = 0; i < 64; i++)
     out->scoreDiffHist[i] = (s8)SRAM_readByte(off++);
+  out->skills.count = 0;
+  bool valid = m3 != '2' || read_skills(&off, &out->skills, out->historyLen);
+  for (i = 0; i < 64; i++) {
+    out->bonusMask[i] = m3 != '2' ? 0 : SRAM_readByte(off++);
+    if (out->bonusMask[i] > 1)
+      valid = FALSE;
+  }
   stored = sram_read_u16(off);
   SRAM_disable();
 
+  if (!valid) {
+    replayValid[slot] = FALSE;
+    return FALSE;
+  }
   calc = compute_replay_checksum(out);
   if (stored != calc || out->historyLen == 0 || out->historyLen > 64) {
     replayValid[slot] = FALSE;
