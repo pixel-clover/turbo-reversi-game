@@ -287,6 +287,11 @@ def main() -> int:
     tap(RETRO_JOYPAD_GEN_B, wait=8)
     tap(RETRO_JOYPAD_DOWN, wait=8)
     assert thumb_position() == 96
+    returned = save_snap("01g_title_restored.png")
+    portrait = (208, 96, 256, 144)
+    before = Image.frombytes("RGB", (320, 224), f_title).crop(portrait)
+    after = Image.frombytes("RGB", (320, 224), returned).crop(portrait)
+    assert before == after, "Theme change corrupted the title portrait"
 
     def toggle_title_sound() -> None:
         tap(RETRO_JOYPAD_GEN_A, wait=10)

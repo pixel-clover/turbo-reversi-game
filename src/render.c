@@ -70,8 +70,9 @@ void render_apply_theme(void) {
     pal[i] = t->pal[i];
   themes_apply_disc_skin(pal, saveData.discSkin);
   if (loadedHudRival < 5 &&
-      (gGame.screen == SMODE_PLAYING || gGame.screen == SMODE_PAUSED ||
-       gGame.screen == SMODE_GAMEOVER || gGame.screen == SMODE_REPLAY)) {
+      (gGame.screen == SMODE_TITLE || gGame.screen == SMODE_PLAYING ||
+       gGame.screen == SMODE_PAUSED || gGame.screen == SMODE_GAMEOVER ||
+       gGame.screen == SMODE_REPLAY)) {
     for (i = 0; i < 13; i++) {
       pal[48 + i] = PORT_SM_PAL[loadedHudRival]->data[i];
     }
