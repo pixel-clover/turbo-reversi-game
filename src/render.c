@@ -641,31 +641,32 @@ static void draw_home(void) {
       "SINGLE PLAYER", "TOURNAMENT",  "PUZZLES",  "ARCADE",
       "TWO PLAYERS",   "DEMO",        "GALLERY",  "JUKEBOX",
       "SAVE DATA",     "CONTINUE",    "BLITZ",    "SURVIVAL",
-      "PUZZLE RUSH",   "BOSS BATTLE", "CAMPAIGN", "CUSTOM ARCADE"};
+      "PUZZLE RUSH",   "BOSS BATTLE", "CAMPAIGN", "CUSTOM ARCADE",
+      "SETTINGS"};
   static const char *const tips[] = {
       "A:SETUP  START:PLAY", "A:SETUP  START:PLAY",  "A:SETUP  START:PLAY",
       "A:SETUP  START:PLAY", "A:SETUP  START:PLAY",  "CPU VS CPU",
       "RIVAL PORTRAITS",     "MUSIC AND EFFECTS",    "SAVES AND REPLAYS",
       "RESUME MATCH",        "60 SEC PER SIDE",      "5 MIN FOR ALL RIVALS",
       "3 MIN TO SOLVE",      "BOSS SHIELDS MOVE 10", "5 RIVALS  WIN TO ADVANCE",
-      "A:RULES  START:PLAY"};
-  u8 selected = gGame.challenge ? 9 + gGame.challenge : gGame.gameMode;
+      "A:RULES  START:PLAY", "GAME PREFERENCES"};
+  u8 selected = reversi_home_index();
   u8 row, item = selected;
   bool resume = save_has_suspend();
-  u8 total = resume ? 16 : 15;
+  u8 total = resume ? HOME_COUNT : HOME_COUNT - 1;
   u8 index = selected - (!resume && selected > GMODE_CONTINUE);
   char buf[28];
   for (row = 0; row < 2; row++) {
-    item = (item + 15) % 16;
-    if (item == 9 && !resume)
+    item = (item + HOME_COUNT - 1) % HOME_COUNT;
+    if (item == GMODE_CONTINUE && !resume)
       item--;
   }
   for (row = 0; row < 5; row++) {
     VDP_setTextPalette(item == selected ? PAL3 : PAL0);
     sprintf(buf, "%c %s", item == selected ? '>' : ' ', names[item]);
     VDP_drawTextBGFill(BG_A, buf, 8, 11 + row * 2, 17);
-    item = (item + 1) % 16;
-    if (item == 9 && !resume)
+    item = (item + 1) % HOME_COUNT;
+    if (item == GMODE_CONTINUE && !resume)
       item++;
   }
   VDP_setTextPalette(PAL3);
@@ -675,8 +676,8 @@ static void draw_home(void) {
   } else
     VDP_drawTextBGFill(BG_A, tips[selected], 8, 21, 24);
   VDP_setTextPalette(PAL0);
-  VDP_drawTextBGFill(BG_A, gGame.fast ? "C:FLIPS FAST" : "C:FLIPS NORMAL", 8,
-                     23, 24);
+  VDP_drawTextBGFill(
+      BG_A, saveData.fastFlips ? "C:FLIPS FAST" : "C:FLIPS NORMAL", 8, 23, 24);
   VDP_drawTextBGFill(BG_A, "UP/DOWN   A/START:GO", 8, 25, 24);
   VDP_setTextPalette(PAL3);
   sprintf(buf, "%02u/%02u", index + 1, total);
@@ -701,6 +702,32 @@ static void draw_home(void) {
   load_hud_portrait(gGame.challenge == CAMPAIGN ? gGame.chapter
                     : gGame.challenge == BOSS   ? 4
                                                 : gGame.aiLevel - 1);
+}
+
+static void draw_settings(void) {
+  static const char *const labels[] = {
+      "THEME",      "DISC SKIN",        "MUSIC", "SOUND", "MOVE HINTS",
+      "FLIP SPEED", "RESTORE DEFAULTS", "BACK"};
+  const char *values[] = {themes_get(saveData.themeIndex)->name,
+                          themes_disc_skin_name(saveData.discSkin),
+                          audio_game_bgm_name(saveData.bgmIndex),
+                          saveData.soundEnabled ? "ON" : "OFF",
+                          saveData.hintsEnabled ? "ON" : "OFF",
+                          saveData.fastFlips ? "FAST" : "NORMAL"};
+  char buf[28];
+  VDP_setTextPalette(PAL3);
+  VDP_drawTextBGFill(BG_A, "     SETTINGS", 11, 7, 18);
+  for (u8 i = 0; i < 8; i++) {
+    bool selected = titleMenuRow == i;
+    VDP_setTextPalette(selected ? PAL3 : PAL0);
+    if (i == 6 && gGame.confirmDefaults)
+      sprintf(buf, "> RESET?  A:YES  B:NO");
+    else if (i < 6)
+      sprintf(buf, "%c %-11s %s", selected ? '>' : ' ', labels[i], values[i]);
+    else
+      sprintf(buf, "%c %s", selected ? '>' : ' ', labels[i]);
+    VDP_drawTextBGFill(BG_A, buf, 8, 11 + i * 2, 24);
+  }
 }
 
 static void draw_title_menu(void) {
@@ -752,6 +779,10 @@ static void draw_title_menu(void) {
   hudPortraitMapped = FALSE;
   if (!gGame.setup) {
     draw_home();
+    return;
+  }
+  if (gGame.gameMode == GMODE_SETTINGS) {
+    draw_settings();
     return;
   }
   if (gGame.challenge == CUSTOM)

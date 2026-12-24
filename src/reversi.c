@@ -99,9 +99,15 @@ static void sync_bgm(void) {
   }
 }
 
+u8 reversi_home_index(void) {
+  if (gGame.gameMode == GMODE_SETTINGS)
+    return HOME_SETTINGS;
+  return gGame.challenge ? GMODE_CONTINUE + gGame.challenge : gGame.gameMode;
+}
+
 void reversi_init(void) {
   gGame.challenge = STANDARD;
-  gGame.setup = gGame.fast = FALSE;
+  gGame.setup = gGame.confirmDefaults = FALSE;
   gGame.blocks = 4;
   gGame.charges = 1;
   gGame.stage = gGame.chapter = 0;
@@ -469,7 +475,7 @@ static void apply_move_internal(u8 pos, u8 player) {
     if (dy < 0)
       dy = -dy;
     gGame.flips[i].delay =
-        gGame.fast
+        saveData.fastFlips
             ? 1
             : (u8)((dx > dy ? dx : dy) * 3 +
                    (player != gGame.humanColor && gGame.gameMode != GMODE_2P
@@ -541,8 +547,8 @@ static void apply_move_internal(u8 pos, u8 player) {
     gGame.scoreDiffHist[gGame.historyLen - 1] = (s8)diff;
   }
 
-  gGame.slowFinish =
-      !gGame.fast && !gGame.legalCount && gGame.countBlack != gGame.countWhite;
+  gGame.slowFinish = !saveData.fastFlips && !gGame.legalCount &&
+                     gGame.countBlack != gGame.countWhite;
   /* Puzzle evaluation */
   if (gGame.gameMode == GMODE_PUZZLE) {
     if (player == CELL_BLACK) {
@@ -1302,7 +1308,7 @@ void reversi_step(void) {
           audio_play_sfx(SFX_FLIP, i);
         continue;
       }
-      if (gGame.fast && f->frame > 0 && f->frame < 12)
+      if (saveData.fastFlips && f->frame > 0 && f->frame < 12)
         f->frame += f->toColor == CELL_WHITE ? 1 : -1;
       if (f->toColor == CELL_WHITE) {
         if (f->frame < 12)

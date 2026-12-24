@@ -744,8 +744,21 @@ static void test_multi_slot_suspend_and_replay_bookmarks(void) {
   ASSERT_TRUE(reversi_save_replay_bookmark(&rplSlot) == TRUE);
   ASSERT_TRUE(rplSlot < NUM_REPLAY_SLOTS);
 
-  /* Cold reload SRAM */
+  saveData.elo = 1420;
+  saveData.puzzlesClearedMask = 7;
+  saveData.unlockedRivalsMask = 15;
+  saveData.fastFlips = TRUE;
+  saveData.soundEnabled = 0;
+  save_store();
   save_load();
+  ASSERT_TRUE(saveData.fastFlips && !saveData.soundEnabled);
+
+  save_default_settings();
+  save_store();
+  save_load();
+  ASSERT_TRUE(!saveData.fastFlips && saveData.soundEnabled);
+  ASSERT_TRUE(saveData.elo == 1420 && saveData.puzzlesClearedMask == 7);
+  ASSERT_TRUE(saveData.unlockedRivalsMask == 15);
   ASSERT_TRUE(save_has_suspend_slot(0) == TRUE);
   ASSERT_TRUE(save_has_suspend_slot(1) == TRUE);
   ASSERT_TRUE(save_has_suspend_slot(2) == TRUE);

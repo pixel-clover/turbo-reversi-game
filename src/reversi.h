@@ -36,7 +36,8 @@ typedef enum {
   GMODE_GALLERY,
   GMODE_JUKEBOX,
   GMODE_SAVEDATA,
-  GMODE_CONTINUE
+  GMODE_CONTINUE,
+  GMODE_SETTINGS,
 } GameMode;
 
 typedef enum { SKILL_SHIELD = 0, SKILL_SWAP, SKILL_SMASH } ArcadeSkill;
@@ -121,9 +122,13 @@ typedef enum {
   CUSTOM,
   PRACTICE
 } Challenge;
+
+#define HOME_SETTINGS (GMODE_CONTINUE + CUSTOM + 1)
+#define HOME_COUNT (HOME_SETTINGS + 1)
+
 typedef struct {
   Challenge challenge;
-  bool setup, fast, danger, bossUsed, slowFinish;
+  bool setup, confirmDefaults, danger, bossUsed, slowFinish;
   u8 blocks, charges, stage, chapter;
   u32 runFrames;
   const char *coachReason;
@@ -209,6 +214,7 @@ typedef struct {
 extern ReversiState gGame;
 
 void reversi_retry(void);
+u8 reversi_home_index(void);
 void reversi_init(void);
 void reversi_start_match(void);
 void reversi_begin_from_vs(void);

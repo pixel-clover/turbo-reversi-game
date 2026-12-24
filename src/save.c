@@ -39,6 +39,15 @@ static u8 rplMoves[NUM_REPLAY_SLOTS];
 static u8 nextReplaySlot = 0;
 static ReplayBookmark rplScratch;
 
+void save_default_settings(void) {
+  saveData.soundEnabled = 1;
+  saveData.hintsEnabled = 1;
+  saveData.themeIndex = DEFAULT_THEME_INDEX;
+  saveData.bgmIndex = 1;
+  saveData.discSkin = 0;
+  saveData.fastFlips = FALSE;
+}
+
 static void save_set_defaults(void) {
   u8 i;
   for (i = 0; i < AI_LEVELS; i++) {
@@ -46,17 +55,13 @@ static void save_set_defaults(void) {
     saveData.losses[i] = 0;
     saveData.draws[i] = 0;
   }
-  saveData.soundEnabled = 1;
-  saveData.hintsEnabled = 1;
-  saveData.themeIndex = DEFAULT_THEME_INDEX;
-  saveData.bgmIndex = 1;
+  save_default_settings();
   saveData.tourneyCleared = 0;
   saveData.puzzlesClearedMask = 0;
   saveData.elo = 1200;
   saveData.winStreak = 0;
   saveData.bestStreak = 0;
   saveData.unlockedRivalsMask = 0x03;
-  saveData.discSkin = 0;
 }
 
 static u16 compute_checksum(const SaveData *d) {
@@ -223,6 +228,8 @@ void save_load(void) {
     if (saveData.discSkin >= NUM_DISC_SKINS)
       saveData.discSkin = 0;
     stored = sram_read_u16(off);
+    // Keep the REV4 checksum and offsets intact for existing saves.
+    saveData.fastFlips = SRAM_readByte(off + 2) == 1;
     SRAM_disable();
 
     calc = compute_checksum(&saveData);
@@ -282,6 +289,7 @@ void save_store(void) {
   SRAM_writeByte(off++, saveData.unlockedRivalsMask);
   SRAM_writeByte(off++, saveData.discSkin);
   sram_write_u16(off, sum);
+  SRAM_writeByte(off + 2, saveData.fastFlips ? 1 : 0);
   SRAM_disable();
 }
 

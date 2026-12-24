@@ -22,6 +22,7 @@ typedef struct {
   u8 bestStreak;
   u8 unlockedRivalsMask;
   u8 discSkin;
+  bool fastFlips;
 } SaveData;
 
 typedef struct {
@@ -75,6 +76,7 @@ extern SaveData saveData;
 
 void save_load(void);
 void save_store(void);
+void save_default_settings(void);
 void save_record_match(u8 aiLevel, s8 outcome);
 const char *save_rank_name(u16 elo);
 

@@ -261,16 +261,30 @@ def main() -> int:
     f_title = save_snap("01_title.png")
     assert f_title != f_splash, "Did not transition from Splash to Title!"
 
-    def thumb_position() -> int:
+    def thumb_position(height: int = 18) -> int:
         image = Image.frombytes("RGB", (state["width"], state["height"]), state["frame_rgb"])
         rows = [y for y in range(96, 152) if image.getpixel((194, y))[0] > 150]
-        assert len(rows) == 18, "Expected a visible gold scrollbar thumb"
+        assert len(rows) == height, "Expected a visible gold scrollbar thumb"
         return rows[0]
 
     assert thumb_position() == 96
     tap(RETRO_JOYPAD_UP, wait=8)
     save_snap("01a_title_wrap.png")
     assert thumb_position() == 134
+    tap(RETRO_JOYPAD_GEN_A, wait=10)
+    settings = save_snap("01c_settings.png")
+    tap(RETRO_JOYPAD_RIGHT, wait=10)
+    assert save_snap("01d_settings_theme.png") != settings
+    tap(RETRO_JOYPAD_UP)
+    tap(RETRO_JOYPAD_UP)
+    tap(RETRO_JOYPAD_GEN_A)
+    save_snap("01e_settings_reset.png")
+    tap(RETRO_JOYPAD_GEN_A, wait=10)
+    tap(RETRO_JOYPAD_DOWN)
+    tap(RETRO_JOYPAD_DOWN, wait=10)
+    restored = save_snap("01f_settings_defaults.png")
+    assert restored[320 * 80 * 3:] == settings[320 * 80 * 3:]
+    tap(RETRO_JOYPAD_GEN_B, wait=8)
     tap(RETRO_JOYPAD_DOWN, wait=8)
     assert thumb_position() == 96
 
@@ -423,7 +437,7 @@ def main() -> int:
     tap(RETRO_JOYPAD_GEN_B, wait=55)
 
     # 13. Mid-Match Suspend & Resume: wrap to 1P FREE -> play 1 move -> Pause -> SAVE & QUIT -> CONTINUE -> Resume
-    for _ in range(7):
+    for _ in range(8):
         tap(RETRO_JOYPAD_RIGHT, wait=4)
     tap(RETRO_JOYPAD_START, wait=55)
     tap(RETRO_JOYPAD_START, wait=55)
@@ -434,7 +448,7 @@ def main() -> int:
     tap(RETRO_JOYPAD_UP, wait=3)
     tap(RETRO_JOYPAD_GEN_A, wait=55)
     f_cont = save_snap("13_title_continue.png")
-    assert thumb_position() == 118
+    assert thumb_position(16) == 118
     tap(RETRO_JOYPAD_START, wait=55)
     f_resumed = save_snap("13b_resumed_match.png")
     assert f_resumed != f_cont, "Did not resume suspended match from CONTINUE!"
@@ -468,6 +482,7 @@ def main() -> int:
     tap(RETRO_JOYPAD_GEN_A, wait=12)
     save_snap("14_setup.png")
     tap(RETRO_JOYPAD_GEN_B, wait=8)
+    tap(RETRO_JOYPAD_UP, wait=8)
     tap(RETRO_JOYPAD_UP, wait=8)
     tap(RETRO_JOYPAD_GEN_A, wait=12)
     save_snap("15_custom.png")

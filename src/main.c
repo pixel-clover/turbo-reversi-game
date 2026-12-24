@@ -131,10 +131,71 @@ static void start_challenge(void) {
   reversi_start_match();
 }
 
+static void toggle_speed(void) {
+  saveData.fastFlips = !saveData.fastFlips;
+  save_store();
+  audio_play_sfx(SFX_MENU, 0);
+}
+
+static void handle_settings(u16 just) {
+  if (!just)
+    return;
+  bool select = (just & (BUTTON_A | BUTTON_START)) != 0;
+  if (gGame.confirmDefaults) {
+    if (select) {
+      save_default_settings();
+      save_store();
+      render_apply_theme();
+      audio_set_enabled(TRUE);
+      audio_set_bgm(BGM_TITLE);
+      audio_play_sfx(SFX_MENU, 0);
+    }
+    gGame.confirmDefaults = FALSE;
+  } else if ((just & BUTTON_B) || (select && titleRow == 7)) {
+    gGame.setup = FALSE;
+    titleRow = 0;
+    audio_set_bgm(BGM_TITLE);
+    audio_play_sfx(SFX_MENU, 0);
+  } else if (just & (BUTTON_UP | BUTTON_DOWN)) {
+    titleRow = (titleRow + ((just & BUTTON_UP) ? 7 : 1)) % 8;
+    audio_play_sfx(SFX_CURSOR, 0);
+  } else if (select || (just & (BUTTON_LEFT | BUTTON_RIGHT))) {
+    s8 dir = (just & BUTTON_LEFT) ? -1 : 1;
+    switch (titleRow) {
+    case 0:
+      cycle_theme(dir);
+      break;
+    case 1:
+      cycle_skin(dir);
+      break;
+    case 2:
+      cycle_bgm(dir);
+      break;
+    case 3:
+      toggle_sound();
+      break;
+    case 4:
+      toggle_hints();
+      break;
+    case 5:
+      toggle_speed();
+      break;
+    case 6:
+      gGame.confirmDefaults = select;
+      break;
+    }
+  }
+  render_set_title_cursor(titleRow);
+}
+
 static void handle_title(u16 just) {
   static u16 idle;
   if (just || gGame.setup)
     idle = 0;
+  if (gGame.setup && gGame.gameMode == GMODE_SETTINGS) {
+    handle_settings(just);
+    return;
+  }
   if (!gGame.setup) {
     if (++idle >= 30 * reversi_fps()) {
       idle = 0;
@@ -147,16 +208,22 @@ static void handle_title(u16 just) {
       gGame.aiLevel = 4;
     if (just & BUTTON_DIR) {
       s8 dir = (just & (BUTTON_UP | BUTTON_LEFT)) ? -1 : 1;
-      u8 item = gGame.challenge ? 9 + gGame.challenge : gGame.gameMode;
+      u8 item = reversi_home_index();
       do {
-        item = (item + 16 + dir) % 16;
-      } while (item == 9 && !save_has_suspend());
-      gGame.challenge = item > 9 ? (Challenge)(item - 9) : STANDARD;
-      gGame.gameMode = item <= 9                 ? (GameMode)item
-                       : gGame.challenge == RUSH ? GMODE_PUZZLE
-                       : (gGame.challenge == CUSTOM || gGame.challenge == BOSS)
-                           ? GMODE_ARCADE
-                           : GMODE_1P;
+        item = (item + HOME_COUNT + dir) % HOME_COUNT;
+      } while (item == GMODE_CONTINUE && !save_has_suspend());
+      if (item == HOME_SETTINGS || item <= GMODE_CONTINUE) {
+        gGame.challenge = STANDARD;
+        gGame.gameMode =
+            item == HOME_SETTINGS ? GMODE_SETTINGS : (GameMode)item;
+      } else {
+        gGame.challenge = (Challenge)(item - GMODE_CONTINUE);
+        gGame.gameMode =
+            gGame.challenge == RUSH ? GMODE_PUZZLE
+            : (gGame.challenge == CUSTOM || gGame.challenge == BOSS)
+                ? GMODE_ARCADE
+                : GMODE_1P;
+      }
       audio_play_sfx(SFX_CURSOR, 0);
       render_set_title_cursor(0);
       return;
@@ -169,8 +236,15 @@ static void handle_title(u16 just) {
       return;
     }
     if (just & BUTTON_C) {
-      gGame.fast = !gGame.fast;
+      toggle_speed();
       render_set_title_cursor(0);
+      return;
+    }
+    if (gGame.gameMode == GMODE_SETTINGS &&
+        (just & (BUTTON_A | BUTTON_START))) {
+      gGame.setup = TRUE;
+      titleRow = 0;
+      render_set_title_cursor(titleRow);
       return;
     }
     if ((just & BUTTON_A) &&
