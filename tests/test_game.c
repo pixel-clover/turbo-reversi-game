@@ -578,6 +578,123 @@ static void test_replay_move_analysis(void) {
   ASSERT_TRUE(gGame.replayBestMove < BOARD_SIZE);
   ASSERT_TRUE(reversi_get_flips(gGame.board, gGame.replayBestMove,
                                 gGame.historyPlayer[0], NULL) > 0);
+  reversi_retry();
+  ASSERT_TRUE(gGame.challenge == PRACTICE && gGame.historyLen == 0);
+  ASSERT_TRUE(reversi_try_human_move(mv));
+}
+
+static void test_move_feedback(void) {
+  test_sram_reset();
+  save_load();
+  reversi_init();
+  gGame.gameMode = GMODE_2P;
+  reversi_start_match();
+  saveData.hintsEnabled = 1;
+  memset(gGame.board, CELL_EMPTY, sizeof(gGame.board));
+  gGame.board[2] = gGame.board[9] = CELL_WHITE;
+  gGame.board[17] = CELL_BLACK;
+  gGame.cursorRow = 0;
+  gGame.cursorCol = 1;
+  gGame.legalMask[1] = 1;
+  reversi_update_preview();
+  ASSERT_TRUE(gGame.danger);
+  saveData.hintsEnabled = 0;
+  reversi_update_preview();
+  ASSERT_TRUE(!gGame.danger);
+
+  memset(gGame.board, CELL_EMPTY, sizeof(gGame.board));
+  gGame.board[1] = gGame.board[2] = gGame.board[8] = CELL_WHITE;
+  gGame.board[3] = gGame.board[16] = CELL_BLACK;
+  gGame.legalMask[0] = 1;
+  ASSERT_TRUE(reversi_try_human_move(0));
+  u8 delay[BOARD_SIZE] = {0};
+  for (u8 i = 0; i < 3; i++)
+    delay[gGame.flips[i].pos] = gGame.flips[i].delay;
+  ASSERT_TRUE(delay[1] > 0 && delay[1] == delay[8] && delay[2] > delay[1]);
+  ASSERT_TRUE(gGame.slowFinish);
+}
+
+static void test_challenge_rules(void) {
+  test_sram_reset();
+  save_load();
+  reversi_init();
+  gGame.gameMode = GMODE_1P;
+  gGame.challenge = BLITZ;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  ASSERT_TRUE(gGame.timeFrames[CELL_BLACK] == 60UL * reversi_fps());
+  ASSERT_TRUE(!reversi_suspend_match());
+  gGame.timeFrames[CELL_BLACK] = 1;
+  u16 rating = saveData.elo;
+  reversi_step();
+  ASSERT_TRUE(gGame.screen == SMODE_GAMEOVER && saveData.elo == rating);
+
+  gGame.challenge = SURVIVAL;
+  gGame.runFrames = 10;
+  gGame.stage = 2;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  reversi_step();
+  ASSERT_TRUE(gGame.aiLevel == 3 && gGame.runFrames == 9);
+  gGame.stage++;
+  reversi_start_match();
+  ASSERT_TRUE(gGame.aiLevel == 4 && gGame.runFrames == 9);
+
+  gGame.challenge = CAMPAIGN;
+  reversi_start_match();
+  ASSERT_TRUE(gGame.board[0] == CELL_WHITE && gGame.board[63] == CELL_WHITE);
+  reversi_begin_from_vs();
+  gGame.board[0] = CELL_EMPTY;
+  for (u8 i = 1; i < 64; i++)
+    gGame.board[i] = CELL_BLACK;
+  gGame.board[1] = CELL_WHITE;
+  gGame.legalMask[0] = 1;
+  ASSERT_TRUE(reversi_try_human_move(0));
+  step_until_idle();
+  ASSERT_TRUE(gGame.chapter == 4 && gGame.slowFinish);
+  save_load();
+  ASSERT_TRUE((saveData.unlockedRivalsMask & 16) && saveData.elo == rating);
+
+  gGame.challenge = RUSH;
+  gGame.stage = 0;
+  gGame.gameMode = GMODE_PUZZLE;
+  gGame.runFrames = 300;
+  reversi_start_match();
+  reversi_request_coach();
+  ASSERT_TRUE(gGame.coachReason && strlen(gGame.coachReason) <= 11);
+  ASSERT_TRUE(reversi_try_human_move(0));
+  step_until_idle();
+  ASSERT_TRUE(gGame.puzzleIndex == 1 && gGame.stage == 1 &&
+              gGame.runFrames < 300);
+  gGame.runFrames = 1;
+  reversi_step();
+  ASSERT_TRUE(gGame.screen == SMODE_GAMEOVER &&
+              gGame.status == STATUS_TIME_OVER);
+
+  gGame.challenge = CUSTOM;
+  gGame.gameMode = GMODE_ARCADE;
+  gGame.charges = 3;
+  gGame.blocks = 2;
+  gGame.arcadeSkill = SKILL_SMASH;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  u8 used = 0;
+  for (u8 i = 0; i < 64; i++)
+    if (gGame.board[i] == CELL_BLOCKED) {
+      gGame.cursorRow = i >> 3;
+      gGame.cursorCol = i & 7;
+      ASSERT_TRUE(reversi_use_skill());
+      used++;
+    }
+  ASSERT_TRUE(used == 2 && gGame.chargesLeft == 1);
+  gGame.challenge = BOSS;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  ASSERT_TRUE(gGame.aiLevel == 5);
+  gGame.historyLen = 8;
+  ASSERT_TRUE(reversi_try_human_move(first_legal_move()));
+  step_until_idle();
+  ASSERT_TRUE(gGame.bossUsed && gGame.shieldOwner == CELL_WHITE);
 }
 
 static void test_multi_slot_suspend_and_replay_bookmarks(void) {
@@ -627,8 +744,21 @@ static void test_multi_slot_suspend_and_replay_bookmarks(void) {
   ASSERT_TRUE(reversi_save_replay_bookmark(&rplSlot) == TRUE);
   ASSERT_TRUE(rplSlot < NUM_REPLAY_SLOTS);
 
-  /* Cold reload SRAM */
+  saveData.elo = 1420;
+  saveData.puzzlesClearedMask = 7;
+  saveData.unlockedRivalsMask = 15;
+  saveData.fastFlips = TRUE;
+  saveData.soundEnabled = 0;
+  save_store();
   save_load();
+  ASSERT_TRUE(saveData.fastFlips && !saveData.soundEnabled);
+
+  save_default_settings();
+  save_store();
+  save_load();
+  ASSERT_TRUE(!saveData.fastFlips && saveData.soundEnabled);
+  ASSERT_TRUE(saveData.elo == 1420 && saveData.puzzlesClearedMask == 7);
+  ASSERT_TRUE(saveData.unlockedRivalsMask == 15);
   ASSERT_TRUE(save_has_suspend_slot(0) == TRUE);
   ASSERT_TRUE(save_has_suspend_slot(1) == TRUE);
   ASSERT_TRUE(save_has_suspend_slot(2) == TRUE);
@@ -677,6 +807,8 @@ int main(void) {
   RUN_TEST(test_default_theme_is_vermilion);
   RUN_TEST(test_new_puzzles_12_to_15);
   RUN_TEST(test_replay_move_analysis);
+  RUN_TEST(test_move_feedback);
+  RUN_TEST(test_challenge_rules);
   RUN_TEST(test_multi_slot_suspend_and_replay_bookmarks);
   RUN_TEST(test_version_metadata);
   printf("Results: %d run, %d failed\n", testsRun, testsFailed);

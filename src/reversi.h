@@ -36,7 +36,8 @@ typedef enum {
   GMODE_GALLERY,
   GMODE_JUKEBOX,
   GMODE_SAVEDATA,
-  GMODE_CONTINUE
+  GMODE_CONTINUE,
+  GMODE_SETTINGS,
 } GameMode;
 
 typedef enum { SKILL_SHIELD = 0, SKILL_SWAP, SKILL_SMASH } ArcadeSkill;
@@ -105,12 +106,32 @@ typedef struct {
   u8 lastMove;
   u32 timeFrames[3];
   bool skillUsed;
+  u8 chargesLeft;
   u8 shieldPos;
   u8 shieldOwner;
   bool valid;
 } UndoSnapshot;
 
+typedef enum {
+  STANDARD,
+  BLITZ,
+  SURVIVAL,
+  RUSH,
+  BOSS,
+  CAMPAIGN,
+  CUSTOM,
+  PRACTICE
+} Challenge;
+
+#define HOME_SETTINGS (GMODE_CONTINUE + CUSTOM + 1)
+#define HOME_COUNT (HOME_SETTINGS + 1)
+
 typedef struct {
+  Challenge challenge;
+  bool setup, confirmDefaults, danger, bossUsed, slowFinish;
+  u8 blocks, charges, stage, chapter;
+  u32 runFrames;
+  const char *coachReason;
   ScreenMode screen;
   GameMode gameMode;
   u8 aiLevel;      /* 1..5 */
@@ -136,6 +157,7 @@ typedef struct {
   u8 shieldOwner;
   ArcadeSkill arcadeSkill;
   bool skillUsed;
+  u8 chargesLeft;
 
   u16 countBlack;
   u16 countWhite;
@@ -191,6 +213,8 @@ typedef struct {
 
 extern ReversiState gGame;
 
+void reversi_retry(void);
+u8 reversi_home_index(void);
 void reversi_init(void);
 void reversi_start_match(void);
 void reversi_begin_from_vs(void);
@@ -199,6 +223,7 @@ u8 reversi_count_legal(const u8 *b, u8 player, u8 *outMoves);
 void reversi_update_preview(void);
 bool reversi_try_human_move(u8 pos);
 bool reversi_use_skill(void);
+bool reversi_undo_locked(void);
 bool reversi_undo(void);
 void reversi_request_coach(void);
 void reversi_start_replay(void);

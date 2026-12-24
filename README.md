@@ -44,7 +44,7 @@ Or alternatively, you can build the ROM file from source by following steps belo
 ##### B.1 Clone the repository
 
 ```shell
-git clone --depth=1 --recursive https://github.com/pixel-clover/turbo-reversi-game.git
+git clone --depth=1 https://github.com/pixel-clover/turbo-reversi-game.git
 cd turbo-reversi-game
 ```
 

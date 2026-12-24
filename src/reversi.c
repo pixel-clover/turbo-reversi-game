@@ -89,7 +89,7 @@ static void sync_bgm(void) {
       audio_set_bgm(BGM_NONE);
     } else {
       bool urgent =
-          (gGame.timeOpt != TIME_NONE &&
+          ((gGame.timeOpt != TIME_NONE || gGame.challenge == BLITZ) &&
            (gGame.timeFrames[CELL_BLACK] <= hurry_threshold_frames() ||
             gGame.timeFrames[CELL_WHITE] <= hurry_threshold_frames()));
       audio_set_bgm(urgent ? BGM_HURRY : chosen);
@@ -99,7 +99,18 @@ static void sync_bgm(void) {
   }
 }
 
+u8 reversi_home_index(void) {
+  if (gGame.gameMode == GMODE_SETTINGS)
+    return HOME_SETTINGS;
+  return gGame.challenge ? GMODE_CONTINUE + gGame.challenge : gGame.gameMode;
+}
+
 void reversi_init(void) {
+  gGame.challenge = STANDARD;
+  gGame.setup = gGame.confirmDefaults = FALSE;
+  gGame.blocks = 4;
+  gGame.charges = 1;
+  gGame.stage = gGame.chapter = 0;
   gGame.screen = SMODE_SPLASH;
   gGame.splashFrames = IS_PAL_SYSTEM ? 138 : 165;
   gGame.gameMode = save_has_suspend() ? GMODE_CONTINUE : GMODE_1P;
@@ -184,6 +195,36 @@ static bool has_empty_cells(void) {
   return FALSE;
 }
 
+static const char *move_reason(u8 pos, bool *danger, bool explain) {
+  static const u8 corners[] = {0, 7, 56, 63};
+  u8 next[BOARD_SIZE], flips[MAX_FLIPS], i;
+  u8 player = gGame.currentPlayer, opp = opponent_of(player);
+  u8 count = reversi_get_flips(gGame.board, pos, player, flips);
+  for (i = 0; i < BOARD_SIZE; i++)
+    next[i] = gGame.board[i];
+  next[pos] = player;
+  for (i = 0; i < count; i++)
+    next[flips[i]] = player;
+  *danger = FALSE;
+  for (i = 0; i < 4; i++)
+    if (reversi_get_flips(next, corners[i], opp, NULL))
+      *danger = TRUE;
+  if (!explain)
+    return NULL;
+  if (is_corner(pos))
+    return "TAKE CORNER";
+  if (*danger)
+    return "CORNER RISK";
+  u8 replies = reversi_count_legal(next, opp, NULL);
+  if (!replies)
+    return reversi_count_legal(next, player, NULL) ? "FORCE PASS" : "END GAME";
+  if (replies < reversi_count_legal(gGame.board, opp, NULL))
+    return "LIMIT MOVES";
+  if (pos < 8 || pos >= 56 || (pos & 7) == 0 || (pos & 7) == 7)
+    return "TAKE EDGE";
+  return "BEST FOUND";
+}
+
 void reversi_update_preview(void) {
   u8 i;
   u8 newMask[BOARD_SIZE];
@@ -195,8 +236,11 @@ void reversi_update_preview(void) {
   for (i = 0; i < BOARD_SIZE; i++)
     newMask[i] = 0;
 
+  gGame.danger = FALSE;
   if (gGame.screen == SMODE_PLAYING && reversi_is_human_turn() &&
       !gGame.animatingFlips && curPos < BOARD_SIZE && gGame.legalMask[curPos]) {
+    if (saveData.hintsEnabled)
+      move_reason(curPos, &gGame.danger, FALSE);
     cnt = reversi_get_flips(gGame.board, curPos, gGame.currentPlayer, flips);
     for (i = 0; i < cnt; i++) {
       newMask[flips[i]] = 1;
@@ -246,16 +290,34 @@ static void finish_game(bool timeExpired, u8 loserColor) {
   u8 winner = CELL_EMPTY;
 
   gGame.screen = SMODE_GAMEOVER;
-  save_suspend_clear_slot(save_default_suspend_slot((u8)gGame.gameMode));
+  if (gGame.challenge == STANDARD && gGame.gameMode != GMODE_DEMO)
+    save_suspend_clear_slot(save_default_suspend_slot((u8)gGame.gameMode));
   audio_set_bgm(BGM_NONE);
 
   if (gGame.gameMode == GMODE_PUZZLE) {
+    if (gGame.challenge == RUSH && timeExpired) {
+      gGame.winner = CELL_EMPTY;
+      gGame.puzzleSolved = FALSE;
+      gGame.winCelebFrames = 0;
+      set_status(STATUS_TIME_OVER, 255);
+      return;
+    }
     if (gPuzzles[gGame.puzzleIndex].goalType == PGOAL_WIN &&
         (!has_empty_cells() ||
          (gGame.legalCount == 0 &&
           reversi_count_legal(gGame.board, opponent_of(gGame.currentPlayer),
                               NULL) == 0))) {
       gGame.puzzleSolved = (gGame.countBlack > gGame.countWhite);
+    }
+    if (gGame.challenge == RUSH) {
+      bool solved = gGame.puzzleSolved;
+      if (solved) {
+        gGame.stage++;
+        gGame.puzzleIndex = (gGame.puzzleIndex + 1) % NUM_PUZZLES;
+      }
+      reversi_start_match();
+      set_status(solved ? STATUS_PUZ_SOLVED : STATUS_PUZ_FAIL, 40);
+      return;
     }
     if (gGame.puzzleSolved) {
       gGame.winner = CELL_BLACK;
@@ -294,6 +356,16 @@ static void finish_game(bool timeExpired, u8 loserColor) {
     gGame.winCelebFrames = 0;
   }
 
+  if (gGame.challenge == CAMPAIGN && winner == gGame.humanColor &&
+      gGame.stage < 4) {
+    gGame.chapter = gGame.stage + 1;
+    saveData.unlockedRivalsMask |= (1U << gGame.chapter);
+    save_store();
+  }
+  if (gGame.challenge != STANDARD) {
+    audio_play_sfx(winner == gGame.humanColor ? SFX_WIN : SFX_LOSE, 0);
+    return;
+  }
   if (gGame.gameMode == GMODE_1P || gGame.gameMode == GMODE_TOURNEY ||
       gGame.gameMode == GMODE_ARCADE) {
     u8 effLvl = reversi_active_ai_level();
@@ -333,6 +405,7 @@ static void push_undo_snapshot(void) {
   s->timeFrames[CELL_BLACK] = gGame.timeFrames[CELL_BLACK];
   s->timeFrames[CELL_WHITE] = gGame.timeFrames[CELL_WHITE];
   s->skillUsed = gGame.skillUsed;
+  s->chargesLeft = gGame.chargesLeft;
   s->shieldPos = gGame.shieldPos;
   s->shieldOwner = gGame.shieldOwner;
   s->valid = TRUE;
@@ -396,7 +469,18 @@ static void apply_move_internal(u8 pos, u8 player) {
     gGame.flips[i].pos = fp;
     gGame.flips[i].fromColor = opponent_of(player);
     gGame.flips[i].toColor = player;
-    gGame.flips[i].delay = (u8)(i * 3);
+    s16 dx = (fp & 7) - (pos & 7), dy = (fp >> 3) - (pos >> 3);
+    if (dx < 0)
+      dx = -dx;
+    if (dy < 0)
+      dy = -dy;
+    gGame.flips[i].delay =
+        saveData.fastFlips
+            ? 1
+            : (u8)((dx > dy ? dx : dy) * 3 +
+                   (player != gGame.humanColor && gGame.gameMode != GMODE_2P
+                        ? 6
+                        : 0));
     gGame.flips[i].tick = 0;
     gGame.flips[i].frame = (gGame.flips[i].fromColor == CELL_BLACK) ? 0 : 12;
   }
@@ -429,6 +513,9 @@ static void apply_move_internal(u8 pos, u8 player) {
   }
   if (flipCnt >= 5) {
     gGame.shakeFrames = 8;
+    spawn_fx(flipList[flipCnt - 1], FX_BURST);
+    if (flipCnt >= 8)
+      spawn_fx(flipList[0], FX_CRIT);
   }
 
   if (flipCnt > gGame.bestFlipCount) {
@@ -436,6 +523,14 @@ static void apply_move_internal(u8 pos, u8 player) {
     gGame.bestFlipMove = gGame.historyLen;
   }
 
+  if (gGame.challenge == BOSS && player != gGame.humanColor &&
+      !gGame.bossUsed && gGame.historyLen >= 10) {
+    gGame.shieldPos = pos;
+    gGame.shieldOwner = player;
+    gGame.bossUsed = TRUE;
+    spawn_fx(pos, FX_BURST);
+    set_status(STATUS_SHIELDED, 60);
+  }
   gGame.currentPlayer = opponent_of(player);
   if (gGame.shieldPos < BOARD_SIZE &&
       gGame.shieldOwner == gGame.currentPlayer) {
@@ -452,6 +547,8 @@ static void apply_move_internal(u8 pos, u8 player) {
     gGame.scoreDiffHist[gGame.historyLen - 1] = (s8)diff;
   }
 
+  gGame.slowFinish = !saveData.fastFlips && !gGame.legalCount &&
+                     gGame.countBlack != gGame.countWhite;
   /* Puzzle evaluation */
   if (gGame.gameMode == GMODE_PUZZLE) {
     if (player == CELL_BLACK) {
@@ -480,18 +577,22 @@ static void apply_move_internal(u8 pos, u8 player) {
   if (gGame.legalCount == 0) {
     gGame.consecutivePasses++;
     gGame.currentPlayer = opponent_of(gGame.currentPlayer);
+    if (gGame.shieldOwner == gGame.currentPlayer)
+      gGame.shieldPos = 255;
     refresh_counts_and_legal();
     if (gGame.legalCount == 0) {
       if (!gGame.animatingFlips)
         finish_game(FALSE, 0);
       return;
     }
+    gGame.slowFinish = FALSE;
     set_status(STATUS_PASS, 55);
     audio_play_sfx(SFX_PASS, 0);
   }
 
   if (!reversi_is_human_turn()) {
-    gGame.aiThinkFrames = (gGame.gameMode == GMODE_DEMO)
+    gGame.aiThinkFrames = gGame.consecutivePasses ? 55
+                          : (gGame.gameMode == GMODE_DEMO)
                               ? (IS_PAL_SYSTEM ? 17 : 20)
                               : (IS_PAL_SYSTEM ? 15 : 18);
     if (gGame.rivalMoodFrames == 0)
@@ -520,6 +621,18 @@ void reversi_start_match(void) {
   u32 tf =
       (gGame.gameMode == GMODE_PUZZLE) ? 0 : initial_time_frames(gGame.timeOpt);
 
+  if (gGame.challenge == BLITZ)
+    tf = 60UL * reversi_fps();
+  if (gGame.challenge == SURVIVAL || gGame.challenge == CAMPAIGN) {
+    gGame.aiLevel = (gGame.stage < 4 ? gGame.stage : 4) + 1;
+    gGame.humanColor = CELL_BLACK;
+  }
+  if (gGame.challenge == BOSS) {
+    gGame.aiLevel = 5;
+    gGame.humanColor = CELL_BLACK;
+  }
+  gGame.bossUsed = FALSE;
+  gGame.chargesLeft = gGame.challenge == CUSTOM ? gGame.charges : 1;
   for (i = 0; i < BOARD_SIZE; i++) {
     gGame.board[i] = CELL_EMPTY;
     gGame.bonusMask[i] = 0;
@@ -545,12 +658,15 @@ void reversi_start_match(void) {
       gGame.aiLevel = (u8)(gGame.tourneyStage + 1);
     } else if (gGame.gameMode == GMODE_ARCADE) {
       u8 p = (u8)(gGame.rngSeed % 3);
-      gGame.board[ARCADE_PRESETS[p][0]] = CELL_BLOCKED;
-      gGame.board[ARCADE_PRESETS[p][1]] = CELL_BLOCKED;
-      gGame.board[ARCADE_PRESETS[p][2]] = CELL_BLOCKED;
-      gGame.board[ARCADE_PRESETS[p][3]] = CELL_BLOCKED;
+      u8 blocks = gGame.challenge == CUSTOM ? gGame.blocks : 4;
+      for (i = 0; i < blocks; i++)
+        gGame.board[ARCADE_PRESETS[p][i]] = CELL_BLOCKED;
       gGame.bonusMask[ARCADE_PRESETS[p][4]] = 1;
       gGame.bonusMask[ARCADE_PRESETS[p][5]] = 1;
+    } else if (gGame.challenge == CAMPAIGN && gGame.stage >= 2) {
+      gGame.board[0] = CELL_WHITE;
+      if (gGame.stage >= 3)
+        gGame.board[63] = CELL_WHITE;
     } else if (gGame.startOpt == START_XOT) {
       u8 idx = (u8)(gGame.rngSeed & 7);
       for (i = 0; i < 4; i++) {
@@ -635,7 +751,7 @@ bool reversi_use_skill(void) {
       !reversi_is_human_turn() || gGame.animatingFlips) {
     return FALSE;
   }
-  if (gGame.skillUsed) {
+  if (gGame.skillUsed || !gGame.chargesLeft) {
     set_status(STATUS_NO_SKILL, 45);
     audio_play_sfx(SFX_INVALID, 0);
     return FALSE;
@@ -648,23 +764,27 @@ bool reversi_use_skill(void) {
       audio_play_sfx(SFX_INVALID, 0);
       return FALSE;
     }
+    if (gGame.shieldPos < BOARD_SIZE) {
+      set_status(STATUS_SHIELDED, 40);
+      return FALSE;
+    }
     gGame.shieldPos = target;
     gGame.shieldOwner = gGame.humanColor;
-    gGame.skillUsed = TRUE;
+    gGame.skillUsed = (--gGame.chargesLeft == 0);
     spawn_fx(target, FX_BURST);
     set_status(STATUS_SHIELDED, 60);
     audio_play_sfx(SFX_CORNER, 0);
     gGame.boardDirty = TRUE;
     return TRUE;
   } else if (gGame.arcadeSkill == SKILL_SWAP) {
-    if (curPos >= BOARD_SIZE || gGame.board[curPos] != opp ||
-        is_corner(curPos)) {
+    if (curPos >= BOARD_SIZE || curPos == gGame.shieldPos ||
+        gGame.board[curPos] != opp || is_corner(curPos)) {
       set_status(STATUS_INVALID, 35);
       audio_play_sfx(SFX_INVALID, 0);
       return FALSE;
     }
     gGame.board[curPos] = gGame.humanColor;
-    gGame.skillUsed = TRUE;
+    gGame.skillUsed = (--gGame.chargesLeft == 0);
     spawn_fx(curPos, FX_CRIT);
     set_status(STATUS_SWAPPED, 60);
     gGame.rivalMood = MOOD_SHOCK;
@@ -692,7 +812,7 @@ bool reversi_use_skill(void) {
       return FALSE;
     }
     gGame.board[curPos] = CELL_EMPTY;
-    gGame.skillUsed = TRUE;
+    gGame.skillUsed = (--gGame.chargesLeft == 0);
     spawn_fx(curPos, FX_CRIT);
     set_status(STATUS_SMASHED, 60);
     audio_play_sfx(SFX_PLACE, 0);
@@ -724,13 +844,19 @@ bool reversi_try_human_move(u8 pos) {
   return TRUE;
 }
 
+bool reversi_undo_locked(void) {
+  return gGame.challenge == BOSS || gGame.challenge == BLITZ ||
+         gGame.challenge == SURVIVAL;
+}
+
 bool reversi_undo(void) {
   u8 i;
   UndoSnapshot *s;
   if (gGame.screen != SMODE_PLAYING && gGame.screen != SMODE_PAUSED)
     return FALSE;
-  if (gGame.gameMode == GMODE_DEMO || gGame.gameMode == GMODE_PUZZLE ||
-      gGame.undoCount == 0 || gGame.animatingFlips) {
+  if (reversi_undo_locked() || gGame.gameMode == GMODE_DEMO ||
+      gGame.gameMode == GMODE_PUZZLE || gGame.undoCount == 0 ||
+      gGame.animatingFlips) {
     set_status(STATUS_NO_UNDO, 45);
     audio_play_sfx(SFX_INVALID, 0);
     return FALSE;
@@ -748,6 +874,7 @@ bool reversi_undo(void) {
   gGame.timeFrames[CELL_BLACK] = s->timeFrames[CELL_BLACK];
   gGame.timeFrames[CELL_WHITE] = s->timeFrames[CELL_WHITE];
   gGame.skillUsed = s->skillUsed;
+  gGame.chargesLeft = s->chargesLeft;
   gGame.shieldPos = s->shieldPos;
   gGame.shieldOwner = s->shieldOwner;
   s->valid = FALSE;
@@ -787,6 +914,8 @@ void reversi_request_coach(void) {
       ai_choose_move(gGame.board, gGame.currentPlayer, 3, gGame.historyPos,
                      gGame.historyLen, &gGame.rngSeed);
   if (suggestion < BOARD_SIZE) {
+    bool danger;
+    gGame.coachReason = move_reason(suggestion, &danger, TRUE);
     gGame.coachPos = suggestion;
     spawn_fx(suggestion, FX_BURST);
     set_status(STATUS_COACH, 60);
@@ -854,13 +983,39 @@ bool reversi_analyze_replay_move(void) {
   return TRUE;
 }
 
+void reversi_retry(void) {
+  if (gGame.screen != SMODE_REPLAY || !gGame.replayAnalysisValid)
+    return;
+  if (!gGame.legalCount)
+    return;
+  for (u8 i = 0; i < BOARD_SIZE; i++)
+    gGame.scoreDiffHist[i] = 0;
+  gGame.challenge = PRACTICE;
+  gGame.gameMode = GMODE_1P;
+  gGame.humanColor = gGame.currentPlayer;
+  gGame.timeOpt = TIME_NONE;
+  gGame.historyLen = gGame.replayIndex;
+  gGame.winner = CELL_EMPTY;
+  gGame.cursorRow = gGame.replayBestMove >> 3;
+  gGame.cursorCol = gGame.replayBestMove & 7;
+  gGame.undoHead = gGame.undoCount = 0;
+  gGame.bestFlipCount = gGame.bestFlipMove = 0;
+  gGame.screen = SMODE_PLAYING;
+  gGame.coachPos = 255;
+  gGame.statusFrames = 0;
+  gGame.replayAnalysisValid = FALSE;
+  refresh_counts_and_legal();
+  sync_bgm();
+}
+
 static SuspendData suspBuf;
 static ReplayBookmark rplBuf;
 
 bool reversi_suspend_match(void) {
   u8 i;
   u8 slot;
-  if (gGame.animatingFlips || gGame.gameMode > GMODE_2P)
+  if (gGame.challenge != STANDARD || gGame.animatingFlips ||
+      gGame.gameMode > GMODE_2P)
     return FALSE;
 
   suspBuf.gameMode = (u8)gGame.gameMode;
@@ -925,6 +1080,7 @@ bool reversi_resume_match_slot(u8 slot) {
   gGame.shieldOwner = suspBuf.shieldOwner;
   gGame.arcadeSkill = (ArcadeSkill)suspBuf.arcadeSkill;
   gGame.skillUsed = (suspBuf.skillUsed != 0);
+  gGame.chargesLeft = gGame.skillUsed ? 0 : 1;
   gGame.consecutivePasses = suspBuf.consecutivePasses;
   gGame.bestFlipCount = suspBuf.bestFlipCount;
   gGame.bestFlipMove = suspBuf.bestFlipMove;
@@ -1105,7 +1261,23 @@ void reversi_step(void) {
   if (gGame.screen != SMODE_PLAYING)
     return;
 
-  if (gGame.statusFrames > 0) {
+  if ((gGame.challenge == RUSH || gGame.challenge == SURVIVAL) &&
+      gGame.runFrames == 30UL * reversi_fps()) {
+    set_status(STATUS_HURRY, 75);
+    audio_play_sfx(SFX_HURRY, 0);
+  }
+  if ((gGame.challenge == RUSH || gGame.challenge == SURVIVAL) &&
+      gGame.runFrames && --gGame.runFrames == 0) {
+    gGame.animatingFlips = FALSE;
+    gGame.placeAnim.active = FALSE;
+    for (i = 0; i < MAX_FLIPS; i++)
+      gGame.flips[i].active = FALSE;
+    gGame.boardDirty = TRUE;
+    finish_game(TRUE, gGame.humanColor);
+    return;
+  }
+  if (gGame.statusFrames > 0 &&
+      !(gGame.status == STATUS_PASS && gGame.animatingFlips)) {
     gGame.statusFrames--;
     if (gGame.statusFrames == 0) {
       gGame.status =
@@ -1123,6 +1295,8 @@ void reversi_step(void) {
 
   if (gGame.animatingFlips) {
     bool any = FALSE;
+    if (gGame.slowFinish && (gGame.rngSeed & 1))
+      return;
     for (i = 0; i < MAX_FLIPS; i++) {
       FlipAnim *f = &gGame.flips[i];
       if (!f->active)
@@ -1134,6 +1308,8 @@ void reversi_step(void) {
           audio_play_sfx(SFX_FLIP, i);
         continue;
       }
+      if (saveData.fastFlips && f->frame > 0 && f->frame < 12)
+        f->frame += f->toColor == CELL_WHITE ? 1 : -1;
       if (f->toColor == CELL_WHITE) {
         if (f->frame < 12)
           f->frame++;
@@ -1152,6 +1328,7 @@ void reversi_step(void) {
     }
     if (!any) {
       gGame.animatingFlips = FALSE;
+      reversi_update_preview();
       gGame.boardDirty = TRUE;
       if (gGame.gameMode == GMODE_PUZZLE &&
           (gGame.puzzleSolved || gGame.puzzleMovesLeft == 0)) {
@@ -1166,7 +1343,8 @@ void reversi_step(void) {
     return;
   }
 
-  if (gGame.timeOpt != TIME_NONE && gGame.gameMode != GMODE_PUZZLE) {
+  if ((gGame.timeOpt != TIME_NONE || gGame.challenge == BLITZ) &&
+      gGame.gameMode != GMODE_PUZZLE) {
     u8 cp = gGame.currentPlayer;
     if (gGame.timeFrames[cp] > 0) {
       gGame.timeFrames[cp]--;
