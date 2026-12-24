@@ -1168,34 +1168,45 @@ def build_splash_clover() -> None:
 
 
 def build_expressions(sm: Image.Image, idx: int) -> None:
-    # Eyes and mouth anchors in each cropped portrait.
-    left, right, mouth, ink = [
-        ((17, 22), (28, 21), (23, 31), 12),
-        ((16, 26), (27, 24), (22, 32), 10),
-        ((17, 21), (26, 20), (22, 30), 6),
-        ((15, 24), (26, 22), (21, 32), 9),
-        ((17, 21), (31, 21), (24, 30), 8),
+    # Eye centers, mouth, brow shade, and lip shade in each portrait's palette.
+    left, right, mouth, brow, lip = [
+        ((18, 23), (28, 22), (23, 31), 3, 2),
+        ((16, 25), (27, 23), (22, 32), 8, 7),
+        ((17, 22), (27, 21), (22, 30), 4, 3),
+        ((15, 25), (26, 23), (21, 33), 5, 3),
+        ((0, 0), (0, 0), (24, 30), 6, 5),
     ][idx]
     strip = Image.new("P", (48, 192))
     strip.putpalette(sm.getpalette())
     for frame in range(4):
         face = sm.copy()
         d = ImageDraw.Draw(face)
-        for (x, y), direction in ((left, 1), (right, -1)):
-            if frame == 3:  # Blink
-                d.ellipse((x - 3, y - 2, x + 3, y + 2), fill=2)
-                d.line([(x - 2, y), (x, y + 1), (x + 2, y)], fill=ink)
-            elif frame == 1:  # Surprise
-                d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=1, outline=ink)
-                d.point((x, y), fill=ink)
-            else:
-                slope = 1 if frame == 0 else -1
-                d.line((x - 2 * direction, y - 3, x + 2 * direction, y - 3 + slope), fill=ink)
+        if idx == 4:  # Don Ham wears sunglasses.
+            if frame == 3:
+                for x in (15, 32):
+                    d.line((x, 21, x + 3, 18), fill=1)
+        else:
+            for (x, y), direction in ((left, 1), (right, -1)):
+                if frame == 3:
+                    d.ellipse((x - 3, y - 2, x + 3, y + 2), fill=1)
+                    d.line((x - 2, y - 1, x + 2, y - 1), fill=2)
+                    d.line([(x - 2, y), (x, y + 1), (x + 2, y)], fill=brow)
+                elif frame == 1:
+                    # Lift the brow without replacing the original iris or lashes.
+                    d.line([(x - 2 * direction, y - 4), (x, y - 5),
+                            (x + 2 * direction, y - 5)], fill=brow)
+                else:
+                    slope = 1 if frame == 0 else -1
+                    d.line((x - 2 * direction, y - 3, x + 2 * direction, y - 3 + slope),
+                           fill=brow)
         x, y = mouth
         if frame == 1:
-            d.ellipse((x - 1, y - 1, x + 1, y + 1), fill=ink)
+            d.line((x - 1, y, x + 1, y), fill=lip)
+            d.line((x, y + 1, x + 1, y + 1), fill=lip)
+        elif frame == 0:
+            d.line([(x - 2, y + 1), (x - 1, y), (x + 2, y)], fill=lip)
         elif frame == 2:
-            d.line([(x - 2, y), (x + 1, y), (x + 3, y - 2)], fill=ink)
+            d.line([(x - 2, y), (x + 1, y), (x + 3, y - 1)], fill=lip)
         strip.paste(face, (0, frame * 48))
     strip.save(OUT / f"expressions_{idx}.png")
 

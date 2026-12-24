@@ -1,4 +1,4 @@
-.PHONY: help assets rom unit-test test lint format play play-retroarch clean setup-hooks test-hooks
+.PHONY: help assets rom bench-ai unit-test test lint format play play-retroarch clean setup-hooks test-hooks
 
 SGDK_IMAGE ?= ghcr.io/stephane-d/sgdk:latest
 ROM_OUT := out/turbo-reversi.smd
@@ -21,6 +21,14 @@ rom: assets ## Compile the Genesis ROM (with Dockerized SGDK)
 	@if [ src/version.h -nt out/rom_head.o ]; then rm -f out/rom_head.o out/rom_head.bin; fi
 	@docker run --rm --user $$(id -u):$$(id -g) -e HOME=/tmp -v "$$(pwd):/src" -w /src $(SGDK_IMAGE)
 	@cp out/rom.bin $(ROM_OUT)
+
+bench-ai: ## Benchmark game AI searches on the (emulated) Genesis CPU
+	@mkdir -p out/bench/src/boot
+	@cp src/*.h src/ai.c src/reversi.c src/puzzles.c out/bench/src/
+	@cp src/boot/rom_head.c out/bench/src/boot/
+	@cp tests/bench_ai.c out/bench/src/main.c
+	@docker run --rm --user $$(id -u):$$(id -g) -e HOME=/tmp -v "$$(pwd)/out/bench:/src" -w /src $(SGDK_IMAGE)
+	@LIBRETRO_CORE="$(LIBRETRO_CORE)" python3 scripts/verify_genesis.py --bench-ai
 
 unit-test: ## Run host C unit/regression tests and Python asset tests
 	@mkdir -p out
