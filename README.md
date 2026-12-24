@@ -69,7 +69,7 @@ make play
 ```
 
 <div align="center">
-  <img alt="Turbo Reversi - Main Menu" src="docs/assets/images/turbo-reversi-v0.1.0-ss-2.png" width="80%">
+  <img alt="Turbo Reversi - Main Menu" src="docs/assets/images/turbo-reversi-v0.2.0-ss-1.png" width="80%">
 </div>
 
 <details>
