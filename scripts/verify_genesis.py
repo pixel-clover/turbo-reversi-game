@@ -12,8 +12,9 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-ROM_PATH = ROOT / "out" / "turbo-reversi.smd"
-OUT_DIR = ROOT / "out" / "verify"
+BENCH_AI = sys.argv[1:] == ["--bench-ai"]
+ROM_PATH = ROOT / "out" / ("bench/out/rom.bin" if BENCH_AI else "turbo-reversi.smd")
+OUT_DIR = ROOT / "out" / ("bench" if BENCH_AI else "verify")
 
 
 def resolve_core_path() -> Path | None:
@@ -119,6 +120,8 @@ def main() -> int:
 
     @VIDEO_CB
     def video_cb(data: int, width: int, height: int, pitch: int) -> None:
+        if BENCH_AI:
+            return
         if not data or width == 0 or height == 0:
             return
         pixfmt = state["pixfmt"]
@@ -236,6 +239,15 @@ def main() -> int:
         print("retro_load_game failed!", file=sys.stderr)
         return 1
 
+    if BENCH_AI:
+        from bench_ai import read_results
+        try:
+            read_results(lib, OUT_DIR)
+        finally:
+            lib.retro_unload_game()
+            lib.retro_deinit()
+        return 0
+
     def run_frames(n: int, buttons: set[int] | None = None) -> None:
         state["buttons"] = set(buttons or ())
         for _ in range(n):
@@ -320,6 +332,9 @@ def main() -> int:
     tap(RETRO_JOYPAD_START, wait=40)
     f_board = save_snap("02_theme_vermilion.png")
     assert f_board != f_vs, "Did not transition from VS Screen to Board!"
+
+    center = Image.frombytes("RGB", (320, 224), f_board).crop((88, 88, 136, 136))
+    assert len(center.getcolors()) >= 4, "Opening discs are missing"
 
     # 3. Coach Hint (Gen C) -> capture sparkle + COACH!
     tap(RETRO_JOYPAD_GEN_C, wait=24)
@@ -408,6 +423,25 @@ def main() -> int:
     tap(RETRO_JOYPAD_DOWN, wait=3)
     tap(RETRO_JOYPAD_GEN_C, wait=6)
     save_snap("09_arcade_mode.png")
+
+    # Swap D4 to trigger a startled look followed by a focused expression.
+    tap(RETRO_JOYPAD_START, wait=8)
+    tap(RETRO_JOYPAD_UP, wait=5)
+    tap(RETRO_JOYPAD_GEN_A, wait=55)
+    tap(RETRO_JOYPAD_GEN_A, wait=10)
+    tap(RETRO_JOYPAD_DOWN)
+    tap(RETRO_JOYPAD_DOWN)
+    tap(RETRO_JOYPAD_RIGHT)
+    tap(RETRO_JOYPAD_START, wait=55)
+    tap(RETRO_JOYPAD_START, wait=40)
+    tap(RETRO_JOYPAD_DOWN)
+    tap(RETRO_JOYPAD_GEN_C, wait=6)
+    surprised = save_snap("09b_surprised.png")
+    run_frames(32)
+    focused = save_snap("09c_focused.png")
+    hud_face = (240, 96, 288, 144)
+    assert (Image.frombytes("RGB", (320, 224), surprised).crop(hud_face) !=
+            Image.frombytes("RGB", (320, 224), focused).crop(hud_face)), "Rival did not react"
 
     # 10. Return to Title -> GALLERY (Right x3 from ARCADE) -> capture 112x112 portrait gallery
     tap(RETRO_JOYPAD_START, wait=6)

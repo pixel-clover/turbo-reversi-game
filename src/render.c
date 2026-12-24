@@ -55,13 +55,12 @@ static const Palette *const PORT_SM_PAL[5] = {&pal_port_sm_0, &pal_port_sm_1,
                                               &pal_port_sm_4};
 
 void render_apply_theme(void) {
-  static u8 loadedBoard = 255;
   static const TileSet *const boards[] = {&ts_board_cells, &ts_board_1,
                                           &ts_board_2, &ts_board_3};
-  if (loadedBoard != saveData.themeIndex) {
-    loadedBoard = saveData.themeIndex % NUM_THEMES;
-    VDP_loadTileSet(boards[loadedBoard], boardTilesBase, DMA);
-  }
+  if (gGame.screen == SMODE_PLAYING || gGame.screen == SMODE_PAUSED ||
+      gGame.screen == SMODE_REPLAY || gGame.screen == SMODE_GAMEOVER)
+    VDP_loadTileSet(boards[saveData.themeIndex % NUM_THEMES], boardTilesBase,
+                    DMA);
   u16 pal[64];
   u8 i;
   const ThemeDef *t = themes_get(saveData.themeIndex);
@@ -125,7 +124,10 @@ static void load_hud_portrait(u8 rivalIdx) {
                                          &ts_faces_3, &ts_faces_4};
   static u8 lastFace;
   u8 face = gGame.screen == SMODE_PLAYING ? gGame.rivalMood : MOOD_IDLE;
-  if (gGame.screen == SMODE_PLAYING && (animTick % 180) < 5)
+  if (face == MOOD_SHOCK && gGame.rivalMoodFrames <= 54)
+    face = MOOD_THINK;
+  if (gGame.screen == SMODE_PLAYING && gGame.rivalMood != MOOD_SHOCK &&
+      (animTick % 180) < 5)
     face = 4;
   if (loadedHudRival != rivalIdx) {
     VDP_loadTileSet(faces[rivalIdx], portraitTilesBase + 36, DMA);

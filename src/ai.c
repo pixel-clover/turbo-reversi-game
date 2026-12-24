@@ -1,4 +1,7 @@
 #include "ai.h"
+#ifndef SGDK_GCC
+#include <string.h>
+#endif
 #include "reversi.h"
 
 static const char *const AI_FULL_NAMES[5] = {
@@ -265,74 +268,132 @@ static u32 zob_hash_board(const u8 *b, u8 player) {
   return h;
 }
 
-static u32 make_move_hash(u8 *b, u8 pos, u8 player, u8 *flips, u8 *flipCnt,
-                          u32 hash) {
-  u8 opp = opp_of(player);
-  u8 cnt = reversi_get_flips(b, pos, player, flips);
-  u8 i;
-  b[pos] = player;
-  hash ^= zobTable[pos][player];
-  for (i = 0; i < cnt; i++) {
-    u8 fp = flips[i];
-    b[fp] = player;
-    hash ^= zobTable[fp][opp] ^ zobTable[fp][player];
+// The empty rim stops a ray without a bounds check at every disc.
+typedef struct {
+  u8 cells[100];
+  u8 empty[BOARD_SIZE];
+  u8 count;
+  s16 weight, diff;
+} SearchBoard;
+static SearchBoard work;
+
+static u8 padded(u8 pos) { return 11 + pos + 2 * (pos >> 3); }
+
+static u32 start_search(SearchBoard *work, const u8 *b, u8 player) {
+  zob_init();
+  aiTtGen++;
+  if (aiTtGen == 0) {
+    for (u16 t = 0; t < AI_TT_SIZE; t++)
+      aiTt[t].gen = 0;
+    aiTtGen = 1;
   }
-  *flipCnt = cnt;
-  return hash ^ ZOB_SIDE;
-}
-
-static void unmake_move(u8 *b, u8 pos, u8 player, const u8 *flips, u8 flipCnt) {
-  u8 opp = opp_of(player);
-  u8 i;
-  b[pos] = CELL_EMPTY;
-  for (i = 0; i < flipCnt; i++) {
-    b[flips[i]] = opp;
-  }
-}
-
-static s16 evaluate_board(const u8 *b, u8 player, bool endgame,
-                          bool shogunBonus, bool fastEval) {
-  u8 opp = opp_of(player);
-  s32 score = 0;
-  u8 i;
-
-  if (endgame) {
-    s16 diff = 0;
-    for (i = 0; i < BOARD_SIZE; i++) {
-      if (b[i] == player)
-        diff++;
-      else if (b[i] == opp)
-        diff--;
+  aiAborted = FALSE;
+  memset(work, 0, sizeof(*work));
+  for (u8 i = 0; i < BOARD_SIZE; i++) {
+    work->cells[padded(i)] = b[i];
+    if (b[i] == CELL_EMPTY)
+      work->empty[work->count++] = i;
+    else if (b[i] == CELL_BLACK || b[i] == CELL_WHITE) {
+      s16 sign = b[i] == CELL_BLACK ? 1 : -1;
+      work->weight += sign * POS_WEIGHTS[i];
+      work->diff += sign;
     }
-    return (s16)(diff * 100);
   }
+  return zob_hash_board(b, player);
+}
 
-  for (i = 0; i < BOARD_SIZE; i++) {
-    if (b[i] == player)
-      score += POS_WEIGHTS[i];
-    else if (b[i] == opp)
-      score -= POS_WEIGHTS[i];
+static inline bool captures(const u8 *cell, s16 step, u8 player, u8 opp) {
+  if (cell[step] != opp)
+    return FALSE;
+  cell += step * 2;
+  while (*cell == opp)
+    cell += step;
+  return *cell == player;
+}
+
+static u8 search_moves(const SearchBoard *b, u8 player, u8 *moves) {
+  u8 count = 0, opp = opp_of(player);
+  for (u8 i = 0; i < b->count; i++) {
+    u8 pos = b->empty[i];
+    const u8 *cell = b->cells + padded(pos);
+    if (*cell != CELL_EMPTY)
+      continue;
+    if (captures(cell, -1, player, opp) || captures(cell, 1, player, opp) ||
+        captures(cell, -10, player, opp) || captures(cell, 10, player, opp) ||
+        captures(cell, -11, player, opp) || captures(cell, 11, player, opp) ||
+        captures(cell, -9, player, opp) || captures(cell, 9, player, opp)) {
+      if (moves)
+        moves[count] = pos;
+      count++;
+    }
   }
+  return count;
+}
 
+static u32 make_move_hash(SearchBoard *b, u8 pos, u8 player, u8 *flips,
+                          u8 *flipCnt, u32 hash) {
+  static const s8 steps[8] = {-11, -10, -9, -1, 1, 9, 10, 11};
+  static const s8 offsets[8] = {-9, -8, -7, -1, 1, 7, 8, 9};
+  u8 opp = opp_of(player), cnt = 0;
+  u8 *cell = b->cells + padded(pos);
+  s16 weight = POS_WEIGHTS[pos];
+  for (u8 d = 0; d < 8; d++) {
+    s16 step = steps[d];
+    if (!captures(cell, step, player, opp))
+      continue;
+    u8 fp = pos;
+    for (u8 *p = cell + step; *p == opp && cnt < MAX_FLIPS; p += step) {
+      fp += offsets[d];
+      *p = player;
+      flips[cnt++] = fp;
+      weight += 2 * POS_WEIGHTS[fp];
+      hash ^= zobTable[fp][opp] ^ zobTable[fp][player];
+    }
+  }
+  *cell = player;
+  *flipCnt = cnt;
+  b->weight += player == CELL_BLACK ? weight : -weight;
+  b->diff += player == CELL_BLACK ? 1 + 2 * cnt : -1 - 2 * cnt;
+  return hash ^ zobTable[pos][player] ^ ZOB_SIDE;
+}
+
+static void unmake_move(SearchBoard *b, u8 pos, u8 player, const u8 *flips,
+                        u8 cnt) {
+  b->cells[padded(pos)] = CELL_EMPTY;
+  s16 weight = POS_WEIGHTS[pos];
+  for (u8 i = 0; i < cnt; i++) {
+    b->cells[padded(flips[i])] = opp_of(player);
+    weight += 2 * POS_WEIGHTS[flips[i]];
+  }
+  b->weight -= player == CELL_BLACK ? weight : -weight;
+  b->diff -= player == CELL_BLACK ? 1 + 2 * cnt : -1 - 2 * cnt;
+}
+
+static s16 evaluate_board(const SearchBoard *b, u8 player, bool endgame,
+                          bool shogunBonus, bool fastEval) {
+  if (endgame)
+    return (player == CELL_BLACK ? b->diff : -b->diff) * 100;
+  s16 score = player == CELL_BLACK ? b->weight : -b->weight;
+  u8 i;
   /* Corner-adjacency stability bonus for Level 5 */
   if (shogunBonus) {
     static const u8 corners[4] = {0, 7, 56, 63};
     static const u8 adj[4][2] = {{1, 8}, {6, 15}, {48, 57}, {55, 62}};
     for (i = 0; i < 4; i++) {
-      u8 c = b[corners[i]];
+      u8 c = b->cells[padded(corners[i])];
       if (c != CELL_EMPTY) {
         s32 bonus = (c == player) ? 35 : -35;
-        if (b[adj[i][0]] == c)
+        if (b->cells[padded(adj[i][0])] == c)
           score += bonus;
-        if (b[adj[i][1]] == c)
+        if (b->cells[padded(adj[i][1])] == c)
           score += bonus;
       }
     }
   }
 
   if (!fastEval) {
-    s16 myMob = (s16)reversi_count_legal(b, player, NULL);
-    s16 opMob = (s16)reversi_count_legal(b, opp, NULL);
+    s16 myMob = (s16)search_moves(b, player, NULL);
+    s16 opMob = (s16)search_moves(b, opp_of(player), NULL);
     score += (s32)(myMob - opMob) * 6;
   }
 
@@ -368,7 +429,7 @@ static void sort_moves(u8 *moves, u8 count, u8 ttMove) {
   }
 }
 
-static s16 negamax(u8 *b, u8 player, u8 depth, s16 alpha, s16 beta,
+static s16 negamax(SearchBoard *b, u8 player, u8 depth, s16 alpha, s16 beta,
                    bool endgame, bool shogun, bool fastEval, u32 hash,
                    bool canAbort) {
   u8 moves[BOARD_SIZE];
@@ -407,10 +468,10 @@ static s16 negamax(u8 *b, u8 player, u8 depth, s16 alpha, s16 beta,
     return evaluate_board(b, player, endgame, shogun, fastEval);
   }
 
-  cnt = reversi_count_legal(b, player, moves);
+  cnt = search_moves(b, player, moves);
   if (cnt == 0) {
     u8 opp = opp_of(player);
-    if (reversi_count_legal(b, opp, NULL) == 0) {
+    if (search_moves(b, opp, NULL) == 0) {
       return evaluate_board(b, player, TRUE, FALSE, TRUE);
     }
     return (s16)(-negamax(b, opp, (u8)(depth - 1), (s16)(-beta), (s16)(-alpha),
@@ -459,9 +520,9 @@ static s16 negamax(u8 *b, u8 player, u8 depth, s16 alpha, s16 beta,
   return best;
 }
 
-static u8 search_root_depth(u8 *work, u8 *moves, u8 cnt, u8 player, u8 depth,
-                            bool endgame, bool shogun, bool fastEval, u32 hash,
-                            bool canAbort, u8 hintMove) {
+static u8 search_root_depth(SearchBoard *work, u8 *moves, u8 cnt, u8 player,
+                            u8 depth, bool endgame, bool shogun, bool fastEval,
+                            u32 hash, bool canAbort, u8 hintMove) {
   u8 i;
   s16 bestScore = -AI_INF;
   u8 bestMove = moves[0];
@@ -481,7 +542,7 @@ static u8 search_root_depth(u8 *work, u8 *moves, u8 cnt, u8 player, u8 depth,
            moves[i] >= 56))
         bonus = 12;
       else if (fastEval && depth >= 2 && !canAbort) {
-        u8 replies = reversi_count_legal(work, opp_of(player), NULL);
+        u8 replies = search_moves(work, opp_of(player), NULL);
         if (depth == 2)
           bonus = replies ? 0 : 40;
         else
@@ -507,7 +568,6 @@ static u8 search_root_depth(u8 *work, u8 *moves, u8 cnt, u8 player, u8 depth,
 u8 ai_choose_move(const u8 *b, u8 player, u8 level, const u8 *histPos,
                   u8 histLen, u32 *rngSeed) {
   u8 moves[BOARD_SIZE];
-  u8 work[BOARD_SIZE];
   u8 cnt = reversi_count_legal(b, player, moves);
   u8 empty = 0;
   u8 i;
@@ -527,12 +587,6 @@ u8 ai_choose_move(const u8 *b, u8 player, u8 level, const u8 *histPos,
       return book;
   }
 
-  for (i = 0; i < BOARD_SIZE; i++) {
-    work[i] = b[i];
-    if (b[i] == CELL_EMPTY)
-      empty++;
-  }
-
   if (level <= 1) {
     *rngSeed = (*rngSeed) * 1664525UL + 1013904223UL;
     bestMove = moves[(*rngSeed) % cnt];
@@ -549,34 +603,25 @@ u8 ai_choose_move(const u8 *b, u8 player, u8 level, const u8 *histPos,
     return bestMove;
   }
 
-  zob_init();
-  aiTtGen++;
-  if (aiTtGen == 0) {
-    u16 t;
-    for (t = 0; t < AI_TT_SIZE; t++)
-      aiTt[t].gen = 0;
-    aiTtGen = 1;
-  }
-  aiAborted = FALSE;
-  hash = zob_hash_board(work, player);
-
+  hash = start_search(&work, b, player);
+  empty = work.count;
   if (level == 2) {
-    return search_root_depth(work, moves, cnt, player, 1, FALSE, FALSE, FALSE,
+    return search_root_depth(&work, moves, cnt, player, 1, FALSE, FALSE, FALSE,
                              hash, FALSE, 255);
   }
   if (level == 3) {
-    return search_root_depth(work, moves, cnt, player, 2, FALSE, FALSE, TRUE,
+    return search_root_depth(&work, moves, cnt, player, 2, FALSE, FALSE, TRUE,
                              hash, FALSE, 255);
   }
 
   if ((level == 4 && empty <= 10) || (level >= 5 && empty <= 12)) {
     u8 d;
     u8 maxD = empty;
-    bestMove = search_root_depth(work, moves, cnt, player, 3, FALSE, shogun,
+    bestMove = search_root_depth(&work, moves, cnt, player, 3, FALSE, shogun,
                                  TRUE, hash, FALSE, 255);
     aiNodesLeft = (level >= 5) ? 3600 : 2400;
     for (d = 4; d <= maxD; d++) {
-      u8 cand = search_root_depth(work, moves, cnt, player, d, TRUE, FALSE,
+      u8 cand = search_root_depth(&work, moves, cnt, player, d, TRUE, FALSE,
                                   TRUE, hash, TRUE, bestMove);
       if (aiAborted || cand >= BOARD_SIZE)
         break;
@@ -585,14 +630,13 @@ u8 ai_choose_move(const u8 *b, u8 player, u8 level, const u8 *histPos,
     return bestMove;
   }
 
-  return search_root_depth(work, moves, cnt, player, 3, FALSE, shogun, TRUE,
+  return search_root_depth(&work, moves, cnt, player, 3, FALSE, shogun, TRUE,
                            hash, FALSE, 255);
 }
 
 u8 ai_analyze_position(const u8 *b, u8 player, u8 playedPos,
                        s16 *outPlayedScore, s16 *outBestScore) {
   u8 moves[BOARD_SIZE];
-  u8 work[BOARD_SIZE];
   u8 cnt = reversi_count_legal(b, player, moves);
   u8 i;
   u8 bestMove = 255;
@@ -609,29 +653,17 @@ u8 ai_analyze_position(const u8 *b, u8 player, u8 playedPos,
     return 255;
   }
 
-  for (i = 0; i < BOARD_SIZE; i++)
-    work[i] = b[i];
-
-  zob_init();
-  aiTtGen++;
-  if (aiTtGen == 0) {
-    u16 t;
-    for (t = 0; t < AI_TT_SIZE; t++)
-      aiTt[t].gen = 0;
-    aiTtGen = 1;
-  }
-  aiAborted = FALSE;
-  hash = zob_hash_board(work, player);
+  hash = start_search(&work, b, player);
   sort_moves(moves, cnt, 255);
 
   for (i = 0; i < cnt; i++) {
     u8 flips[MAX_FLIPS];
     u8 flipCnt = 0;
     u32 nextHash =
-        make_move_hash(work, moves[i], player, flips, &flipCnt, hash);
-    s16 sc = (s16)(-negamax(work, opp_of(player), 1, -AI_INF, AI_INF, FALSE,
+        make_move_hash(&work, moves[i], player, flips, &flipCnt, hash);
+    s16 sc = (s16)(-negamax(&work, opp_of(player), 1, -AI_INF, AI_INF, FALSE,
                             FALSE, TRUE, nextHash, FALSE));
-    unmake_move(work, moves[i], player, flips, flipCnt);
+    unmake_move(&work, moves[i], player, flips, flipCnt);
     if (sc > bestScore) {
       bestScore = sc;
       bestMove = moves[i];

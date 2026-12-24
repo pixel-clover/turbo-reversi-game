@@ -338,6 +338,19 @@ static void test_ai_book_and_nonstandard_guard(void) {
   ASSERT_TRUE(reversi_get_flips(board, mv, CELL_WHITE, NULL) > 0);
 }
 
+static void test_ai_search_with_blocked_squares(void) {
+  static const u8 board[BOARD_SIZE] = {
+      1, 2, 0, 0, 0, 0, 0, 0, 1, 2, 3, 2, 2, 0, 0, 0, 1, 2, 2, 2, 2, 0,
+      0, 0, 0, 2, 2, 2, 2, 0, 0, 0, 1, 2, 1, 2, 2, 0, 0, 0, 0, 1, 1, 0,
+      0, 0, 0, 0, 2, 0, 1, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  s16 played, best;
+  u32 seed = 55;
+  gGame.shieldPos = 255;
+  ASSERT_TRUE(ai_analyze_position(board, CELL_BLACK, 2, &played, &best) == 21);
+  ASSERT_TRUE(played == 40 && best == 184);
+  ASSERT_TRUE(ai_choose_move(board, CELL_BLACK, 5, NULL, 0, &seed) == 4);
+}
+
 static void test_ai_handles_more_than_32_legal_moves(void) {
   static const u8 highMobBoard[BOARD_SIZE] = {
       0, 0, 0, 1, 0, 0, 2, 1, 0, 2, 1, 2, 0, 0, 0, 2, 0, 2, 1, 0, 1, 2,
@@ -944,6 +957,7 @@ int main(void) {
   RUN_TEST(test_sram_suspend_loads_without_rev4);
   RUN_TEST(test_win_streak_saturates_at_255);
   RUN_TEST(test_ai_book_and_nonstandard_guard);
+  RUN_TEST(test_ai_search_with_blocked_squares);
   RUN_TEST(test_ai_handles_more_than_32_legal_moves);
   RUN_TEST(test_text_width_invariants);
   RUN_TEST(test_pal_50hz_timing);
