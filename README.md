@@ -11,12 +11,12 @@
 Turbo Reversi is a modern Reversi game for the Sega Genesis/Mega Drive made using [SGDK](https://github.com/Stephane-D/SGDK).
 
 <div align="center">
-  <img alt="Turbo Reversi - Gameplay Demo" src="docs/assets/recordings/turbo-reversi-0.1.0-1.gif" width="80%">
+  <img alt="Turbo Reversi - Gameplay Demo" src="docs/assets/recordings/turbo-reversi-0.2.0-1.gif" width="80%">
 </div>
 
 ### Features
 
-- Support for various play modes, including single-player, two-player, and tournament
+- Support for various play modes, including single-player, two-player, puzzles, and tournament
 - Five opponents with different Elo ratings and play styles
 - Support for different color themes and battery-backed SRAM for saving game state
 - Custom YM2612 FM and PSG soundtrack with eight music tracks and thirteen sound effects
@@ -69,7 +69,7 @@ make play
 ```
 
 <div align="center">
-  <img alt="Turbo Reversi - Main Menu" src="docs/assets/images/turbo-reversi-v0.1.0-ss-2.png" width="80%">
+  <img alt="Turbo Reversi - Main Menu" src="docs/assets/images/turbo-reversi-v0.2.0-ss-1.png" width="80%">
 </div>
 
 <details>

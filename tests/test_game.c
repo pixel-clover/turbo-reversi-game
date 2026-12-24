@@ -219,6 +219,8 @@ static void test_arcade_undo_restores_skill_and_shield(void) {
   ASSERT_TRUE(gGame.shieldPos == blackSq);
 
   ASSERT_TRUE(reversi_undo());
+  ASSERT_TRUE(gGame.historyLen == 0 && gGame.bestFlipMove == 0 &&
+              gGame.bestFlipCount == 0);
   ASSERT_TRUE(gGame.skillUsed == FALSE);
   ASSERT_TRUE(gGame.shieldPos == 255);
 }
@@ -776,6 +778,149 @@ static void test_multi_slot_suspend_and_replay_bookmarks(void) {
   ASSERT_TRUE(gGame.historyLen == 1);
 }
 
+static void test_suspend_ownership(void) {
+  test_sram_reset();
+  save_load();
+  reversi_init();
+  gGame.gameMode = GMODE_1P;
+  gGame.timeOpt = TIME_5MIN;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  gGame.timeFrames[CELL_BLACK] = 1;
+  ASSERT_TRUE(reversi_suspend_match());
+  gGame.gameMode = GMODE_PUZZLE;
+  reversi_start_match();
+  ASSERT_TRUE(reversi_try_human_move(0));
+  step_until_idle();
+  save_load();
+  ASSERT_TRUE(gGame.puzzleSolved && reversi_resume_match_slot(0));
+  reversi_step();
+  save_load();
+  ASSERT_TRUE(gGame.screen == SMODE_GAMEOVER && !save_has_suspend_slot(0));
+}
+
+static void test_puzzle_coach_and_deadline(void) {
+  test_sram_reset();
+  save_load();
+  reversi_init();
+  gGame.gameMode = GMODE_PUZZLE;
+  for (u8 i = 0; i < NUM_PUZZLES; i++) {
+    gGame.puzzleIndex = i;
+    reversi_start_match();
+    for (u8 n = 0; n < gPuzzles[i].maxMoves && gGame.screen == SMODE_PLAYING;
+         n++) {
+      reversi_request_coach();
+      ASSERT_TRUE(reversi_try_human_move(gGame.coachPos));
+      step_until_idle();
+    }
+    ASSERT_TRUE(gGame.puzzleSolved);
+  }
+  gGame.challenge = RUSH;
+  for (u8 fast = 0; fast < 2; fast++) {
+    saveData.fastFlips = fast;
+    gGame.stage = 0;
+    gGame.runFrames = 14;
+    gGame.puzzleIndex = 0;
+    reversi_start_match();
+    ASSERT_TRUE(reversi_try_human_move(0));
+    for (u8 t = 0; t < 14; t++)
+      reversi_step();
+    ASSERT_TRUE(gGame.screen == SMODE_GAMEOVER && gGame.stage == 1);
+  }
+}
+
+static void test_arcade_history(void) {
+  test_sram_reset();
+  save_load();
+  for (u8 skill = 0; skill < 3; skill++) {
+    reversi_init();
+    gGame.gameMode = GMODE_ARCADE;
+    gGame.aiLevel = 1;
+    gGame.arcadeSkill = (ArcadeSkill)skill;
+    gGame.rngSeed = 0;
+    reversi_start_match();
+    reversi_begin_from_vs();
+    reversi_request_coach();
+    u8 target = skill == SKILL_SHIELD ? 28 : skill == SKILL_SWAP ? 27 : 10;
+    gGame.cursorRow = target / 8;
+    gGame.cursorCol = target % 8;
+    ASSERT_TRUE(reversi_use_skill());
+    ASSERT_TRUE(gGame.coachPos == 255);
+    reversi_request_coach();
+    ASSERT_TRUE(gGame.coachPos < 64 && gGame.legalMask[gGame.coachPos]);
+    ASSERT_TRUE(reversi_suspend_match());
+    save_load();
+    ASSERT_TRUE(reversi_resume_match());
+    while (gGame.screen == SMODE_PLAYING) {
+      ASSERT_TRUE(reversi_try_human_move(first_legal_move()));
+      step_until_idle();
+    }
+    u8 board[64], slot;
+    memcpy(board, gGame.board, sizeof(board));
+    u16 black = gGame.countBlack, white = gGame.countWhite;
+    ASSERT_TRUE(reversi_save_replay_bookmark(&slot));
+    save_load();
+    reversi_init();
+    gGame.gameMode = GMODE_2P;
+    reversi_start_match();
+    ASSERT_TRUE(reversi_try_human_move(19));
+    reversi_step();
+    ASSERT_TRUE(gGame.animatingFlips && gGame.placeAnim.active);
+    ASSERT_TRUE(reversi_load_replay_bookmark(slot));
+    ASSERT_TRUE(!gGame.animatingFlips && !gGame.placeAnim.active);
+    ASSERT_TRUE(gGame.bonusMask[18] && gGame.bonusMask[45]);
+    reversi_replay_step(gGame.historyLen);
+    ASSERT_TRUE(memcmp(board, gGame.board, sizeof(board)) == 0);
+    ASSERT_TRUE(gGame.countBlack == black && gGame.countWhite == white);
+  }
+}
+
+static void test_arcade_bookmark_formats(void) {
+  test_sram_reset();
+  save_load();
+  reversi_init();
+  gGame.challenge = CUSTOM;
+  gGame.gameMode = GMODE_ARCADE;
+  gGame.arcadeSkill = SKILL_SMASH;
+  gGame.charges = 3;
+  gGame.rngSeed = 1;
+  reversi_start_match();
+  reversi_begin_from_vs();
+  const u8 obstacles[] = {19, 20, 43};
+  for (u8 i = 0; i < 3; i++) {
+    gGame.cursorRow = obstacles[i] / 8;
+    gGame.cursorCol = obstacles[i] % 8;
+    ASSERT_TRUE(reversi_use_skill());
+  }
+  ASSERT_TRUE(reversi_try_human_move(19));
+  step_until_idle();
+  u8 slot;
+  ASSERT_TRUE(reversi_save_replay_bookmark(&slot));
+  save_load();
+  ASSERT_TRUE(reversi_load_replay_bookmark(slot));
+  for (u8 i = 0; i < 3; i++)
+    ASSERT_TRUE(gGame.board[obstacles[i]] == CELL_EMPTY);
+  reversi_replay_step(1);
+  ASSERT_TRUE(gGame.board[19] == CELL_BLACK);
+  reversi_replay_step(-1);
+  ASSERT_TRUE(gGame.board[19] == CELL_EMPTY);
+
+  // A legacy bookmark has neither a skill log nor a bonus mask.
+  static ReplayBookmark old;
+  old.gameMode = GMODE_ARCADE;
+  old.aiLevel = 1;
+  old.humanColor = CELL_BLACK;
+  old.historyLen = 1;
+  old.historyPlayer[0] = CELL_BLACK;
+  old.historyPos[0] = 26;
+  memcpy(old.startBoard, gGame.startBoard, 64);
+  save_replay_store_slot(slot, &old);
+  save_load();
+  ASSERT_TRUE(reversi_load_replay_bookmark(slot));
+  ASSERT_TRUE(gGame.bonusMask[25] && gGame.bonusMask[38]);
+  ASSERT_TRUE(gGame.board[19] == CELL_BLOCKED);
+}
+
 static void test_version_metadata(void) {
   char buf[16];
   sprintf(buf, "%u.%u.%u", (unsigned)GAME_VERSION_MAJOR,
@@ -810,6 +955,10 @@ int main(void) {
   RUN_TEST(test_move_feedback);
   RUN_TEST(test_challenge_rules);
   RUN_TEST(test_multi_slot_suspend_and_replay_bookmarks);
+  RUN_TEST(test_suspend_ownership);
+  RUN_TEST(test_puzzle_coach_and_deadline);
+  RUN_TEST(test_arcade_history);
+  RUN_TEST(test_arcade_bookmark_formats);
   RUN_TEST(test_version_metadata);
   printf("Results: %d run, %d failed\n", testsRun, testsFailed);
   return testsFailed ? 1 : 0;
